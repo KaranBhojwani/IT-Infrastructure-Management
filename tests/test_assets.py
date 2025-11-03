@@ -46,3 +46,30 @@ def test_update_asset_details(mock_db, client):
 
     # Verify that the success message appears in the response
     assert b'Asset details updated successfully!' in response.data
+@patch("app.get_db_connection")
+def test_search_assets_by_id_type_owner(mock_db, client):
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+
+    # Mock return of 2 assets
+    mock_cursor.fetchall.return_value = [
+        {'asset_id': 1, 'name': 'Laptop', 'asset_type': 'Electronics', 'owner': 'John', 'status': 'Active'},
+        {'asset_id': 2, 'name': 'Printer', 'asset_type': 'Electronics', 'owner': 'Jane', 'status': 'Active'}
+    ]
+    mock_conn.cursor.return_value = mock_cursor
+    mock_db.return_value = mock_conn
+
+    # Simulate logged-in user
+    with client.session_transaction() as sess:
+        sess['user_id'] = 1
+        sess['role'] = 'admin'
+
+    # Search by type
+    response = client.get('/search_assets?q=Electronics')
+    assert b'Laptop' in response.data
+    assert b'Printer' in response.data
+
+    # Search by owner
+    response = client.get('/search_assets?q=John')
+    assert b'Laptop' in response.data
+    assert b'Printer' not in response.data

@@ -156,6 +156,27 @@ def update_asset(asset_id):
     db.close()
     return render_template('update_asset.html', asset=asset)
 
+@app.route('/search_assets', methods=['GET'])
+def search_assets():
+    if 'user_id' not in session:
+        flash("Please log in first.", "warning")
+        return redirect(url_for('login'))
+
+    query = request.args.get('q', '').strip()  # search keyword
+    results = []
+
+    if query:
+        conn = get_db_connection()
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("""
+            SELECT * FROM assets
+            WHERE asset_id LIKE %s OR asset_type LIKE %s OR owner LIKE %s
+        """, (f"%{query}%", f"%{query}%", f"%{query}%"))
+        results = cursor.fetchall()
+        conn.close()
+
+    return render_template('search_assets.html', query=query, results=results)
+
 # ============================================
 # Run the App
 # ============================================
