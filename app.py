@@ -21,7 +21,6 @@ def login_required(f):
         return f(*args, **kwargs)
     return wrapper
 
-
 def role_required(required_role):
     """Ensure the user has the required role to access route."""
     def decorator(f):
@@ -51,8 +50,6 @@ def home():
             return redirect(url_for('employee_dashboard'))
     return redirect(url_for('login'))
 
-
-
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     """Handle login form, verify bcrypt password, create session."""
@@ -74,7 +71,6 @@ def login():
 
             flash(f"Welcome, {user['username']}!", "success")
 
-            # Redirect based on role
             if user['role'] == 'admin':
                 return redirect(url_for('admin_dashboard'))
             else:
@@ -84,7 +80,6 @@ def login():
 
     return render_template('login.html')
 
-
 @app.route('/logout')
 @login_required
 def logout():
@@ -92,7 +87,6 @@ def logout():
     session.clear()
     flash("You have been logged out.", "info")
     return redirect(url_for('login'))
-
 
 # ============================================
 # Role-Based Dashboards
@@ -103,26 +97,64 @@ def logout():
 @role_required('admin')
 def admin_dashboard():
     """Admin-only dashboard."""
-    return render_template('admin_dashboard.html', username=session['username'])
-
+    return render_template('admin_dashboard.html', username=session.get('username'))
 
 @app.route('/employee_dashboard')
 @login_required
 @role_required('employee')
 def employee_dashboard():
     """Employee-only dashboard."""
-    return render_template('employee_dashboard.html', username=session['username'])
-
-
-# ============================================
-# Unauthorized Page
-# ============================================
+    return render_template('employee_dashboard.html', username=session.get('username'))
 
 @app.route('/unauthorized')
 def unauthorized():
     """Display when access denied due to role."""
     return render_template('unauthorized.html')
 
+# ============================================
+# Asset Management – Update Asset
+# ============================================
+
+@app.route('/update_asset/<int:asset_id>', methods=['GET', 'POST'])
+@login_required
+@role_required('admin')
+def update_asset(asset_id):
+    """Update existing asset details (Admin only)."""
+    db = get_db_connection()
+    cursor = db.cursor(dictionary=True)
+
+    # Fetch asset details
+    cursor.execute("SELECT * FROM assets WHERE asset_id = %s", (asset_id,))
+    asset = cursor.fetchone()
+
+    if not asset:
+        flash("Asset not found.", "danger")
+        cursor.close()
+        db.close()
+        return redirect(url_for('admin_dashboard'))
+
+    if request.method == 'POST':
+        asset_name = request.form['name']
+        asset_type = request.form['asset_type']
+        owner = request.form['owner']
+        status = request.form['status']
+
+        # Update query
+        cursor.execute("""
+            UPDATE assets 
+            SET name = %s, asset_type = %s, owner = %s, status = %s 
+            WHERE asset_id = %s
+        """, (asset_name, asset_type, owner, status, asset_id))
+        db.commit()
+
+        flash("Asset details updated successfully!", "success")
+        cursor.close()
+        db.close()
+        return redirect(url_for('admin_dashboard'))
+
+    cursor.close()
+    db.close()
+    return render_template('update_asset.html', asset=asset)
 
 # ============================================
 # Run the App

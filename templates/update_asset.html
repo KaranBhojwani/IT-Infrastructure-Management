@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Update Asset</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>Update Asset</h1>
+        <nav>
+            <a href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+            | <a href="{{ url_for('logout') }}">Logout</a>
+        </nav>
+    </header>
+
+    <main>
+        <!-- Flash messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form method="POST">
+            <label for="name">Asset Name:</label>
+            <input type="text" name="name" id="name" value="{{ asset.name }}" required>
+
+            <label for="asset_type">Asset Type:</label>
+            <input type="text" name="asset_type" id="asset_type" value="{{ asset.asset_type }}" required>
+
+            <label for="owner">Owner:</label>
+            <input type="text" name="owner" id="owner" value="{{ asset.owner }}" required>
+
+            <label for="status">Status:</label>
+            <input type="text" name="status" id="status" value="{{ asset.status }}" required>
+
+            <button type="submit">Update Asset</button>
+        </form>
+    </main>
+
+    <footer>
+        <p>&copy; 2025 IT Infrastructure Management</p>
+    </footer>
+</body>
+</html>
