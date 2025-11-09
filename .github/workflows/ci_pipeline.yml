@@ -36,4 +36,4 @@ jobs:
         run: |
           pip install bandit
           bandit -r . || true
-'@ | Set-Content -Path .github\workflows\ci_pipeline.yml -Encoding UTF8
+
