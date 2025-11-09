@@ -1,124 +1,123 @@
+/* Basic page styling */
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background-color: #f7f9fc;
+    font-family: Arial, sans-serif;
     margin: 0;
     padding: 0;
+    background: #f4f4f4;
+    color: #333;
 }
 
+/* Header */
 header {
-    background-color: #004aad;
-    color: white;
-    padding: 15px 25px;
+    background-color: #003366;
+    padding: 15px;
+    color: #fff;
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
-h1 {
+header h1 {
     margin: 0;
-    font-size: 1.5rem;
 }
 
-.user-info a {
-    color: #ffd700;
+header nav a {
+    color: #fff;
     text-decoration: none;
-    margin-left: 10px;
+    margin: 0 8px;
 }
 
-.user-info a:hover {
+header nav a:hover {
     text-decoration: underline;
 }
 
+/* Main content area */
 main {
-    padding: 40px;
-    text-align: center;
+    padding: 20px;
 }
 
-.dashboard-actions {
-    margin-top: 30px;
-}
-
-.dashboard-actions button {
-    background-color: #007bff;
-    color: white;
+/* Buttons */
+button,
+input[type="submit"] {
+    background-color: #003366;
+    color: #fff;
     border: none;
-    padding: 10px 20px;
-    margin: 10px;
-    border-radius: 8px;
-    font-size: 1rem;
+    padding: 8px 14px;
     cursor: pointer;
-    transition: 0.3s ease;
+    border-radius: 4px;
 }
 
-.dashboard-actions button:hover {
-    background-color: #0056b3;
+button:hover,
+input[type="submit"]:hover {
+    background-color: #0055aa;
 }
 
-footer {
-    background-color: #004aad;
-    color: white;
-    text-align: center;
-    padding: 10px 0;
-    position: fixed;
-    bottom: 0;
+/* Forms */
+form {
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    margin-top: 10px;
+}
+
+input,
+select {
+    padding: 7px;
+    width: 300px;
+    max-width: 90%;
+    margin-top: 5px;
+}
+
+/* Table styling */
+table {
     width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    background: #fff;
 }
 
+table, th, td {
+    border: 1px solid #aaa;
+}
 
-/* ===== Login Page Styling ===== */
-.login-container {
-    background-color: white;
-    max-width: 400px;
-    margin: 80px auto;  /* centers the form */
-    padding: 30px;
-    border-radius: 10px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+th, td {
+    padding: 10px;
     text-align: left;
 }
 
-.login-container h2 {
-    text-align: center;
-    color: #004aad;
-    margin-bottom: 20px;
+th {
+    background: #003366;
+    color: #fff;
 }
 
-.form-group {
-    margin-bottom: 20px;
+tr:nth-child(even) {
+    background:#f1f1f1;
 }
 
-.form-group label {
-    display: block;
-    font-weight: 600;
-    margin-bottom: 8px;
-}
-
-.form-group input {
-    width: 100%;
+/* Flash messages */
+.flash {
     padding: 10px;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    font-size: 1rem;
+    margin-bottom: 10px;
+    border-radius: 5px;
 }
 
-button[type="submit"] {
-    width: 100%;
-    padding: 10px;
-    background-color: #004aad;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    font-size: 1rem;
-    cursor: pointer;
-    transition: 0.3s ease;
+.flash.success {
+    background: #d4edda;
+    color: #155724;
 }
 
-button[type="submit"]:hover {
-    background-color: #00357d;
+.flash.error {
+    background: #f8d7da;
+    color: #721c24;
 }
 
-.error {
-    color: red;
+/* Footer */
+footer {
+    padding: 15px;
     text-align: center;
-    margin-bottom: 15px;
-    font-weight: 600;
+    background: #003366;
+    color: #fff;
+    margin-top: 30px;
 }

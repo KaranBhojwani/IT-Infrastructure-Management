@@ -1,7 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Unauthorized{% endblock %}
+{% block title %}Access Denied{% endblock %}
+
 {% block content %}
-  <h2>Access Denied</h2>
-  <p style="color:red;">You are not authorized to view this page.</p>
-  <a href="{{ url_for('logout') }}">Return to Login</a>
+<div style="margin-top: 60px; text-align: center;">
+    <h2 style="color: #cc0000;">🚫 Access Denied</h2>
+    <p>You are not authorized to view this page.</p>
+    <p>
+        <a href="{{ url_for('logout') }}">
+            <button style="margin-top: 15px;">Return to Login</button>
+        </a>
+    </p>
+</div>
 {% endblock %}

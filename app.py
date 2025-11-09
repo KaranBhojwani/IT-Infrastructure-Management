@@ -1,213 +1,266 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, session
-from werkzeug.security import check_password_hash
-from functools import wraps
-from db_config import get_db_connection
-import bcrypt
+from flask import Flask, render_template, request, redirect, url_for, session, flash
+from datetime import datetime
+from db_config import get_db_connection  # ✅ Using external DB config
+import bcrypt  # ✅ For bcrypt password checking
 
 app = Flask(__name__)
-app.secret_key = 'supersecretkey'  # 🔒 Change for production
-
-# ============================================
-# Helper Decorators
-# ============================================
-
-def login_required(f):
-    """Ensure the user is logged in before accessing routes."""
-    @wraps(f)
-    def wrapper(*args, **kwargs):
-        if 'user_id' not in session:
-            flash("Please log in first.", "warning")
-            return redirect(url_for('login'))
-        return f(*args, **kwargs)
-    return wrapper
+app.secret_key = "supersecretkey"
 
 
-def role_required(required_role):
-    """Ensure the user has the required role to access route."""
-    def decorator(f):
-        @wraps(f)
-        def wrapper(*args, **kwargs):
-            if 'role' not in session:
-                flash("Access denied. Please log in.", "danger")
-                return redirect(url_for('login'))
-            if session['role'] != required_role:
-                flash("Unauthorized access.", "danger")
-                return redirect(url_for('unauthorized'))
-            return f(*args, **kwargs)
-        return wrapper
-    return decorator
+# =======================================================
+#                     LOGIN / LOGOUT
+# =======================================================
 
-
-# ============================================
-# Routes – Authentication
-# ============================================
-
-@app.route('/')
-def home():
-    """Redirect based on user role or show login page."""
-    if 'role' in session:
-        if session['role'] == 'admin':
-            return redirect(url_for('admin_dashboard'))
-        elif session['role'] == 'employee':
-            return redirect(url_for('employee_dashboard'))
-    return redirect(url_for('login'))
-
-
+@app.route('/', methods=['GET', 'POST'])
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """Handle login form, verify bcrypt password, create session."""
     if request.method == 'POST':
         username = request.form['username']
         password = request.form['password']
 
-        db = get_db_connection()
-        cursor = db.cursor(dictionary=True)
+        conn = get_db_connection()
+        if conn is None:
+            flash("Database connection failed. Please check configuration.", "error")
+            return render_template("login.html")
+
+        cursor = conn.cursor(dictionary=True)
         cursor.execute("SELECT * FROM users WHERE username = %s", (username,))
         user = cursor.fetchone()
+
+        if not user:
+            flash("Invalid username", "error")
+            cursor.close()
+            conn.close()
+            return render_template("login.html")
+
+        # ✅ Verify password using bcrypt
+        stored_hash = user['password_hash'].encode('utf-8')
+        entered_password = password.encode('utf-8')
+
+        if not bcrypt.checkpw(entered_password, stored_hash):
+            flash("Incorrect password", "error")
+            cursor.close()
+            conn.close()
+            return render_template("login.html")
+
+        # ✅ Store session info
+        session['username'] = user['username']
+        session['role'] = user['role']
+        session['user_id'] = user['user_id']
+
         cursor.close()
-        db.close()
+        conn.close()
 
-        if user and bcrypt.checkpw(password.encode('utf-8'), user['password_hash'].encode('utf-8')):
-            session['user_id'] = user['user_id']
-            session['username'] = user['username']
-            session['role'] = user['role']
-
-            flash(f"Welcome, {user['username']}!", "success")
-            if user['role'] == 'admin':
-                return redirect(url_for('admin_dashboard'))
-            else:
-                return redirect(url_for('employee_dashboard'))
+        # ✅ Redirect based on role
+        if user['role'] == 'admin':
+            return redirect(url_for('admin_dashboard'))
+        elif user['role'] == 'employee':
+            return redirect(url_for('employee_dashboard'))
         else:
-            flash("Invalid username or password", "danger")
+            flash("Unknown role detected.", "error")
+            return render_template("unauthorized.html")
 
-    return render_template('login.html')
+    return render_template("login.html")
 
 
 @app.route('/logout')
-@login_required
 def logout():
-    """Log user out and clear session."""
     session.clear()
-    flash("You have been logged out.", "info")
     return redirect(url_for('login'))
 
 
-# ============================================
-# Role-Based Dashboards
-# ============================================
+# =======================================================
+#                     DASHBOARDS
+# =======================================================
 
-@app.route('/admin_dashboard')
-@login_required
-@role_required('admin')
+@app.route('/admin/dashboard')
 def admin_dashboard():
-    """Admin-only dashboard."""
-    return render_template('admin_dashboard.html', username=session.get('username'))
+    if session.get('role') != 'admin':
+        return render_template("unauthorized.html")
+    return render_template("admin_dashboard.html", username=session['username'])
 
 
-@app.route('/employee_dashboard')
-@login_required
-@role_required('employee')
+@app.route('/employee/dashboard')
 def employee_dashboard():
-    """Employee-only dashboard."""
-    return render_template('employee_dashboard.html', username=session.get('username'))
+    if session.get('role') != 'employee':
+        return render_template("unauthorized.html")
+    return render_template("employee_dashboard.html", username=session['username'])
 
 
-@app.route('/unauthorized')
-def unauthorized():
-    """Display when access denied due to role."""
-    return render_template('unauthorized.html')
+# =======================================================
+#                ADMIN: MANAGE ASSETS
+# =======================================================
 
+@app.route('/manage_assets')
+def manage_assets():
+    if session.get('role') != 'admin':
+        return render_template("unauthorized.html")
 
-# ============================================
-# Asset Management – Update Asset (Admin)
-# ============================================
-
-@app.route('/update_asset/<int:asset_id>', methods=['GET', 'POST'])
-@login_required
-@role_required('admin')
-def update_asset(asset_id):
-    """Update existing asset details (Admin only)."""
-    db = get_db_connection()
-    cursor = db.cursor(dictionary=True)
-
-    # Fetch asset details
-    cursor.execute("SELECT * FROM assets WHERE asset_id = %s", (asset_id,))
-    asset = cursor.fetchone()
-
-    if not asset:
-        flash("Asset not found.", "danger")
-        cursor.close()
-        db.close()
-        return redirect(url_for('admin_dashboard'))
-
-    if request.method == 'POST':
-        asset_name = request.form['asset_name']
-        asset_type = request.form['asset_type']
-        assigned_to = request.form['assigned_to']
-        status = request.form['status']
-        cost = request.form['cost']
-
-        # Update query
-        cursor.execute("""
-            UPDATE assets 
-            SET asset_name = %s, asset_type = %s, assigned_to = %s, status = %s, cost = %s
-            WHERE asset_id = %s
-        """, (asset_name, asset_type, assigned_to, status, cost, asset_id))
-        db.commit()
-
-        # Add entry to audit_logs
-        cursor.execute("""
-            INSERT INTO audit_logs (user_id, asset_id, action, details)
-            VALUES (%s, %s, %s, %s)
-        """, (session['user_id'], asset_id, 'Update', f"Asset '{asset_name}' updated by {session['username']}"))
-        db.commit()
-
-        cursor.close()
-        db.close()
-        flash("✅ Asset details updated successfully!", "success")
-        return redirect(url_for('admin_dashboard'))
-
-    cursor.close()
-    db.close()
-    return render_template('update_asset.html', asset=asset)
-
-
-# ============================================
-# Asset Management – Search Assets
-# ============================================
-
-@app.route('/search_assets', methods=['GET'])
-@login_required
-def search_assets():
-    """Search assets by ID, type, or owner."""
     query = request.args.get('q', '').strip()
-    results = []
+
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
 
     if query:
-        conn = get_db_connection()
-        cursor = conn.cursor(dictionary=True)
+        like = f"%{query}%"
         cursor.execute("""
             SELECT * FROM assets
-            WHERE CAST(asset_id AS CHAR) LIKE %s OR asset_type LIKE %s OR assigned_to LIKE %s
-        """, (f"%{query}%", f"%{query}%", f"%{query}%"))
-        results = cursor.fetchall()
+            WHERE name LIKE %s OR asset_type LIKE %s
+            ORDER BY asset_id DESC
+        """, (like, like))
+    else:
+        cursor.execute("SELECT * FROM assets ORDER BY asset_id DESC")
 
-        # Log search to audit_logs
+    assets = cursor.fetchall()
+    cursor.close()
+    conn.close()
+
+    return render_template("manage_assets.html", assets=assets, search_query=query)
+
+
+@app.route('/add_asset', methods=['GET', 'POST'])
+def add_asset():
+    if session.get('role') != 'admin':
+        return render_template("unauthorized.html")
+
+    if request.method == 'POST':
+        name = request.form['name']
+        asset_type = request.form['asset_type']
+        owner = request.form['owner']
+        status = request.form['status']
+        purchase_date = request.form['purchase_date']
+        cost = request.form['cost']
+        user_id = request.form.get('user_id')
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO audit_logs (user_id, action, details)
-            VALUES (%s, %s, %s)
-        """, (session['user_id'], 'Search', f"Search query '{query}' by {session['username']}"))
+            INSERT INTO assets (name, asset_type, owner, status, purchase_date, cost, user_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, (name, asset_type, owner, status, purchase_date, cost, user_id))
         conn.commit()
 
         cursor.close()
         conn.close()
 
-    return render_template('search_assets.html', query=query, results=results)
+        flash("Asset added successfully!", "success")
+        return redirect(url_for('manage_assets'))
+
+    return render_template("add_asset.html")
 
 
-# ============================================
-# Run the App
-# ============================================
+@app.route('/update_asset/<int:asset_id>', methods=['GET', 'POST'])
+def update_asset(asset_id):
+    if session.get('role') != 'admin':
+        return render_template("unauthorized.html")
+
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    try:
+        if request.method == 'POST':
+            name = request.form.get('name', '').strip()
+            asset_type = request.form.get('asset_type', '').strip()
+            owner = request.form.get('owner', '').strip() or None
+            status = request.form.get('status', '').strip() or None
+            purchase_date = request.form.get('purchase_date') or None
+            cost = request.form.get('cost') or None
+            user_id = request.form.get('user_id') or None
+
+            if not name or not asset_type:
+                flash("Name and asset type are required.", "error")
+                cursor.execute("SELECT * FROM assets WHERE asset_id = %s", (asset_id,))
+                asset = cursor.fetchone()
+                return render_template("update_asset.html", asset=asset)
+
+            cursor.execute("""
+                UPDATE assets SET 
+                    name=%s, asset_type=%s, owner=%s, status=%s,
+                    purchase_date=%s, cost=%s, user_id=%s
+                WHERE asset_id=%s
+            """, (name, asset_type, owner, status, purchase_date, cost, user_id, asset_id))
+
+            flash("Asset updated successfully!", "success")
+            return redirect(url_for('manage_assets'))
+
+        cursor.execute("SELECT * FROM assets WHERE asset_id = %s", (asset_id,))
+        asset = cursor.fetchone()
+        return render_template("update_asset.html", asset=asset)
+
+    except Exception as e:
+        print("❌ Update asset error:", e)
+        flash("An error occurred while updating asset.", "error")
+        return redirect(url_for('manage_assets'))
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.route('/delete_asset/<int:asset_id>')
+def delete_asset(asset_id):
+    if session.get('role') != 'admin':
+        return render_template("unauthorized.html")
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute("DELETE FROM assets WHERE asset_id=%s", (asset_id,))
+        flash("Asset deleted successfully!", "success")
+    except Exception as e:
+        print("❌ Delete asset error:", e)
+        flash("Error deleting asset. Please try again.", "error")
+    finally:
+        cursor.close()
+        conn.close()
+
+    return redirect(url_for('manage_assets'))
+
+
+# =======================================================
+#                EMPLOYEE: READ ONLY ACCESS
+# =======================================================
+
+@app.route('/view_assets')
+def view_assets():
+    if session.get('role') != 'employee':
+        return render_template("unauthorized.html")
+
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    cursor.execute("SELECT * FROM assets")
+    assets = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+    return render_template("employee_assets.html", assets=assets)
+
+
+@app.route('/search_assets_employee')
+def search_assets_employee():
+    if session.get('role') != 'employee':
+        return render_template("unauthorized.html")
+
+    query = request.args.get('q', '')
+
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    like = f"%{query}%"
+    cursor.execute("""
+        SELECT * FROM assets
+        WHERE name LIKE %s OR asset_type LIKE %s
+    """, (like, like))
+    assets = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+    return render_template("employee_assets.html", assets=assets, search_query=query)
+
+
+# =======================================================
+#                           MAIN
+# =======================================================
 
 if __name__ == '__main__':
     app.run(debug=True)
