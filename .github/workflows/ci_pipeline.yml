@@ -2,38 +2,49 @@ name: CI Pipeline
 
 on:
   pull_request:
-    branches:
-      - main
+    branches: [ main, master ]
 
 jobs:
-  build-test-lint:
+  build-test:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: 🛎️ Checkout Code
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: 🐍 Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Install dependencies
+      - name: 📦 Install Dependencies
         run: |
+          echo "📦 Installing dependencies..."
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          echo "✅ Dependencies installed successfully."
 
-      - name: Run Tests (pytest)
+      - name: 🧪 Run Tests (pytest)
         run: |
-          pytest -v
+          echo "🧪 Running test suite..."
+          pytest -v || EXIT_CODE=$?
+          if [ "$EXIT_CODE" -eq 0 ]; then
+            echo "✅ All tests passed successfully!"
+          else
+            echo "❌ Some tests failed — please check logs above."
+            exit 1
+          fi
 
-      - name: Lint Code (flake8)
+      - name: 🧹 Lint Code (flake8)
         run: |
+          echo "🔍 Checking code style..."
           pip install flake8
           flake8 . --ignore=E501,W503 || true
+          echo "⚠️ Linting complete — warnings ignored for now."
 
-      - name: Security Scan (bandit)
+      - name: 🔒 Security Scan (bandit)
         run: |
+          echo "🛡️ Running security scan..."
           pip install bandit
           bandit -r . || true
-
+          echo "✅ Security scan completed."

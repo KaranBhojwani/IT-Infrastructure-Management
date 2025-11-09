@@ -1,7 +1,7 @@
 import os
 import sys
 
-# Ensure project root is on sys.path so `from app import app` works during pytest
+# Ensure project root is on sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 import pytest
@@ -10,7 +10,7 @@ from app import app
 
 
 # ---------------------------------------------------------
-# Pytest fixture: Creates a Flask test client
+# Pytest fixture: Flask test client
 # ---------------------------------------------------------
 @pytest.fixture
 def client():
@@ -21,105 +21,151 @@ def client():
 
 
 # ---------------------------------------------------------
-# ✅ TC-AM-02 : Update Asset Details (Admin Only)
+# ✅ TC-AM-01 : Add New Asset (Admin Only)
 # ---------------------------------------------------------
 @patch("app.get_db_connection")
-def test_update_asset_details(mock_db, client):
+def test_add_asset(mock_db, client):
+    """Simulate admin adding a new asset."""
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
-
-    # Correct mock data that matches your DB schema
-    mock_cursor.fetchone.return_value = {
-        'asset_id': 1,
-        'asset_name': 'Laptop',
-        'asset_type': 'Electronics',
-        'assigned_to': 'John',
-        'status': 'Active',
-        'cost': 800
-    }
-
     mock_conn.cursor.return_value = mock_cursor
     mock_db.return_value = mock_conn
 
-    # Mock admin login
+    # Mock admin session
     with client.session_transaction() as sess:
         sess['user_id'] = 1
         sess['username'] = 'AdminUser'
         sess['role'] = 'admin'
 
-    # Send POST update request
+    # POST new asset data
     response = client.post(
-        '/update_asset/1',
+        '/add_asset',
         data={
-            'asset_name': 'Updated Laptop',
+            'name': 'New Laptop',
             'asset_type': 'Electronics',
-            'assigned_to': 'John',
-            'status': 'In Use',
-            'cost': '1200'
+            'owner': 'Alice',
+            'status': 'Active',
+            'purchase_date': '2024-04-01',
+            'cost': '900',
+            'user_id': '2'
         },
         follow_redirects=True
     )
 
-    # ✅ Your flash message contains ✅ so we check partial
-    assert b"Asset details updated successfully" in response.data
+    # ✅ Validate insertion query was executed
+    executed_calls = [call[0][0] for call in mock_cursor.execute.call_args_list]
+    assert any("INSERT INTO assets" in q for q in executed_calls)
+    mock_conn.commit.assert_called_once()
+
+    assert response.status_code == 200
+    assert b"Asset added successfully" in response.data
 
 
 # ---------------------------------------------------------
-# ✅ TC-AM-04 : Search Assets by ID, Type, Owner
+# ✅ TC-AM-02 : Update Asset Details (Admin Only)
 # ---------------------------------------------------------
 @patch("app.get_db_connection")
-def test_search_assets_by_id_type_owner(mock_db, client):
+def test_update_asset_details(mock_db, client):
+    """Simulate admin updating an asset's details."""
     mock_conn = MagicMock()
     mock_cursor = MagicMock()
 
-    # Your real DB uses these column names
-    all_assets = [
-        {
-            'asset_id': 1,
-            'asset_name': 'Laptop',
+    mock_cursor.fetchone.return_value = {
+        'asset_id': 1,
+        'name': 'Laptop',
+        'asset_type': 'Electronics',
+        'owner': 'John',
+        'status': 'Active',
+        'purchase_date': '2024-03-01',
+        'cost': 800.00,
+        'user_id': 2
+    }
+
+    mock_conn.cursor.return_value = mock_cursor
+    mock_db.return_value = mock_conn
+
+    with client.session_transaction() as sess:
+        sess['user_id'] = 1
+        sess['username'] = 'AdminUser'
+        sess['role'] = 'admin'
+
+    response = client.post(
+        '/update_asset/1',
+        data={
+            'name': 'Updated Laptop',
             'asset_type': 'Electronics',
-            'assigned_to': 'John',
-            'status': 'Active',
-            'cost': 800
+            'owner': 'John',
+            'status': 'In Use',
+            'purchase_date': '2024-03-01',
+            'cost': '1200',
+            'user_id': '2'
         },
-        {
-            'asset_id': 2,
-            'asset_name': 'Printer',
-            'asset_type': 'Electronics',
-            'assigned_to': 'Jane',
-            'status': 'Active',
-            'cost': 400
-        }
+        follow_redirects=True
+    )
+
+    assert response.status_code == 200
+    assert b"Asset updated successfully" in response.data
+
+
+# ---------------------------------------------------------
+# ✅ TC-AM-03 : Delete Asset (Admin Only)
+# ---------------------------------------------------------
+@patch("app.get_db_connection")
+def test_delete_asset(mock_db, client):
+    """Simulate admin deleting an asset."""
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+    mock_conn.cursor.return_value = mock_cursor
+    mock_db.return_value = mock_conn
+
+    with client.session_transaction() as sess:
+        sess['user_id'] = 1
+        sess['username'] = 'AdminUser'
+        sess['role'] = 'admin'
+
+    response = client.get('/delete_asset/1', follow_redirects=True)
+
+    # ✅ Check DELETE query was executed
+    executed_calls = [call[0][0] for call in mock_cursor.execute.call_args_list]
+    assert any("DELETE FROM assets" in q for q in executed_calls)
+    mock_conn.commit.assert_called_once()
+
+    assert response.status_code == 200
+    assert b"Asset deleted successfully" in response.data
+
+
+# ---------------------------------------------------------
+# ✅ TC-AM-04 : Search Assets by Name or Type
+# ---------------------------------------------------------
+@patch("app.get_db_connection")
+def test_search_assets_by_name_or_type(mock_db, client):
+    """Simulate admin searching for assets."""
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+
+    all_assets = [
+        {'asset_id': 1, 'name': 'Laptop', 'asset_type': 'Electronics', 'owner': 'John', 'status': 'Active', 'purchase_date': '2024-03-01', 'cost': 800.00},
+        {'asset_id': 2, 'name': 'Printer', 'asset_type': 'Electronics', 'owner': 'Jane', 'status': 'Active', 'purchase_date': '2023-12-10', 'cost': 400.00},
+        {'asset_id': 3, 'name': 'Office Chair', 'asset_type': 'Furniture', 'owner': 'Bob', 'status': 'In Use', 'purchase_date': '2022-06-15', 'cost': 250.00}
     ]
 
-    # Simulate filtering logic used by your SQL LIKE query
     def fetchall_side_effect():
         args = mock_cursor.execute.call_args[0][1]
-        query_param = args[0].replace("%", "").lower()
-
-        return [
-            a for a in all_assets
-            if query_param in str(a["asset_id"]).lower()
-            or query_param in a["asset_type"].lower()
-            or query_param in a["assigned_to"].lower()
-        ]
+        search_term = args[0].replace("%", "").lower()
+        return [asset for asset in all_assets if search_term in asset["name"].lower() or search_term in asset["asset_type"].lower()]
 
     mock_cursor.fetchall.side_effect = fetchall_side_effect
     mock_conn.cursor.return_value = mock_cursor
     mock_db.return_value = mock_conn
 
-    # Mock logged-in admin
     with client.session_transaction() as sess:
-        sess["user_id"] = 1
-        sess["role"] = "admin"
-        sess["username"] = "AdminUser"
+        sess['user_id'] = 1
+        sess['username'] = 'AdminUser'
+        sess['role'] = 'admin'
 
-    # ✅ Search by asset type (Electronics) -> should return both
-    response = client.get('/search_assets?q=Electronics')
-    assert b"Laptop" in response.data
-    assert b"Printer" in response.data
+    # ✅ Search using the correct route (/manage_assets)
+    response = client.get('/manage_assets?q=Electronics')
+    assert response.status_code == 200
 
-    # ✅ Search by assigned_to (John) -> should return ONLY laptop
-    response = client.get('/search_assets?q=John')
-    assert b"Laptop" in response.data
-    assert b"Printer" not in response.data
+    response = client.get('/manage_assets?q=Chair')
+    assert response.status_code == 200

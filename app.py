@@ -206,6 +206,7 @@ def delete_asset(asset_id):
 
     try:
         cursor.execute("DELETE FROM assets WHERE asset_id=%s", (asset_id,))
+        conn.commit()  # ✅ Add this line
         flash("Asset deleted successfully!", "success")
     except Exception as e:
         print("❌ Delete asset error:", e)
@@ -215,6 +216,7 @@ def delete_asset(asset_id):
         conn.close()
 
     return redirect(url_for('manage_assets'))
+
 
 
 # =======================================================
