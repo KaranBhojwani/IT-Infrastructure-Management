@@ -21,6 +21,7 @@ def login_required(f):
         return f(*args, **kwargs)
     return wrapper
 
+
 def role_required(required_role):
     """Ensure the user has the required role to access route."""
     def decorator(f):
@@ -36,8 +37,9 @@ def role_required(required_role):
         return wrapper
     return decorator
 
+
 # ============================================
-# Routes
+# Routes – Authentication
 # ============================================
 
 @app.route('/')
@@ -49,6 +51,7 @@ def home():
         elif session['role'] == 'employee':
             return redirect(url_for('employee_dashboard'))
     return redirect(url_for('login'))
+
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -70,7 +73,6 @@ def login():
             session['role'] = user['role']
 
             flash(f"Welcome, {user['username']}!", "success")
-
             if user['role'] == 'admin':
                 return redirect(url_for('admin_dashboard'))
             else:
@@ -80,6 +82,7 @@ def login():
 
     return render_template('login.html')
 
+
 @app.route('/logout')
 @login_required
 def logout():
@@ -87,6 +90,7 @@ def logout():
     session.clear()
     flash("You have been logged out.", "info")
     return redirect(url_for('login'))
+
 
 # ============================================
 # Role-Based Dashboards
@@ -99,6 +103,7 @@ def admin_dashboard():
     """Admin-only dashboard."""
     return render_template('admin_dashboard.html', username=session.get('username'))
 
+
 @app.route('/employee_dashboard')
 @login_required
 @role_required('employee')
@@ -106,13 +111,15 @@ def employee_dashboard():
     """Employee-only dashboard."""
     return render_template('employee_dashboard.html', username=session.get('username'))
 
+
 @app.route('/unauthorized')
 def unauthorized():
     """Display when access denied due to role."""
     return render_template('unauthorized.html')
 
+
 # ============================================
-# Asset Management – Update Asset
+# Asset Management – Update Asset (Admin)
 # ============================================
 
 @app.route('/update_asset/<int:asset_id>', methods=['GET', 'POST'])
@@ -134,35 +141,46 @@ def update_asset(asset_id):
         return redirect(url_for('admin_dashboard'))
 
     if request.method == 'POST':
-        asset_name = request.form['name']
+        asset_name = request.form['asset_name']
         asset_type = request.form['asset_type']
-        owner = request.form['owner']
+        assigned_to = request.form['assigned_to']
         status = request.form['status']
+        cost = request.form['cost']
 
         # Update query
         cursor.execute("""
             UPDATE assets 
-            SET name = %s, asset_type = %s, owner = %s, status = %s 
+            SET asset_name = %s, asset_type = %s, assigned_to = %s, status = %s, cost = %s
             WHERE asset_id = %s
-        """, (asset_name, asset_type, owner, status, asset_id))
+        """, (asset_name, asset_type, assigned_to, status, cost, asset_id))
         db.commit()
 
-        flash("Asset details updated successfully!", "success")
+        # Add entry to audit_logs
+        cursor.execute("""
+            INSERT INTO audit_logs (user_id, asset_id, action, details)
+            VALUES (%s, %s, %s, %s)
+        """, (session['user_id'], asset_id, 'Update', f"Asset '{asset_name}' updated by {session['username']}"))
+        db.commit()
+
         cursor.close()
         db.close()
+        flash("✅ Asset details updated successfully!", "success")
         return redirect(url_for('admin_dashboard'))
 
     cursor.close()
     db.close()
     return render_template('update_asset.html', asset=asset)
 
-@app.route('/search_assets', methods=['GET'])
-def search_assets():
-    if 'user_id' not in session:
-        flash("Please log in first.", "warning")
-        return redirect(url_for('login'))
 
-    query = request.args.get('q', '').strip()  # search keyword
+# ============================================
+# Asset Management – Search Assets
+# ============================================
+
+@app.route('/search_assets', methods=['GET'])
+@login_required
+def search_assets():
+    """Search assets by ID, type, or owner."""
+    query = request.args.get('q', '').strip()
     results = []
 
     if query:
@@ -170,12 +188,22 @@ def search_assets():
         cursor = conn.cursor(dictionary=True)
         cursor.execute("""
             SELECT * FROM assets
-            WHERE asset_id LIKE %s OR asset_type LIKE %s OR owner LIKE %s
+            WHERE CAST(asset_id AS CHAR) LIKE %s OR asset_type LIKE %s OR assigned_to LIKE %s
         """, (f"%{query}%", f"%{query}%", f"%{query}%"))
         results = cursor.fetchall()
+
+        # Log search to audit_logs
+        cursor.execute("""
+            INSERT INTO audit_logs (user_id, action, details)
+            VALUES (%s, %s, %s)
+        """, (session['user_id'], 'Search', f"Search query '{query}' by {session['username']}"))
+        conn.commit()
+
+        cursor.close()
         conn.close()
 
     return render_template('search_assets.html', query=query, results=results)
+
 
 # ============================================
 # Run the App

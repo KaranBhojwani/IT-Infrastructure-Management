@@ -10,20 +10,22 @@
     <thead>
         <tr>
             <th>ID</th>
-            <th>Name</th>
+            <th>Asset Name</th>
             <th>Type</th>
-            <th>Owner</th>
+            <th>Assigned To</th>
             <th>Status</th>
+            <th>Cost</th>
         </tr>
     </thead>
     <tbody>
         {% for asset in results %}
         <tr>
             <td>{{ asset.asset_id }}</td>
-            <td>{{ asset.name }}</td>
+            <td>{{ asset.asset_name }}</td>
             <td>{{ asset.asset_type }}</td>
-            <td>{{ asset.owner }}</td>
+            <td>{{ asset.assigned_to }}</td>
             <td>{{ asset.status }}</td>
+            <td>{{ asset.cost }}</td>
         </tr>
         {% endfor %}
     </tbody>
