@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Add Asset{% endblock %}
+
+{% block content %}
+<h2>Add New Asset</h2>
+
+<form method="POST" action="{{ url_for('add_asset') }}" class="asset-form">
+
+    <label>Asset Name:</label>
+    <input type="text" name="name" required>
+
+    <label>Asset Type:</label>
+    <input type="text" name="asset_type" required>
+
+    <label>Owner:</label>
+    <input type="text" name="owner" required>
+
+    <label>Status:</label>
+    <input type="text" name="status" required>
+
+    <label>Purchase Date:</label>
+    <input type="date" name="purchase_date">
+
+    <label>Cost:</label>
+    <input type="number" step="0.01" name="cost">
+
+    <button type="submit">Add Asset</button>
+</form>
+
+{% endblock %}

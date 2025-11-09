@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Update Asset{% endblock %}
+
+{% block content %}
+
+<h2>Update Asset</h2>
+
+<form method="POST">
+
+    <label for="name">Asset Name</label>
+    <input type="text" id="name" name="name" value="{{ asset.name }}" required>
+
+    <label for="asset_type">Asset Type</label>
+    <input type="text" id="asset_type" name="asset_type" value="{{ asset.asset_type }}" required>
+
+    <label for="owner">Owner</label>
+    <input type="text" id="owner" name="owner" value="{{ asset.owner or '' }}">
+
+    <label for="status">Status</label>
+    <input type="text" id="status" name="status" value="{{ asset.status or '' }}">
+
+    <label for="purchase_date">Purchase Date</label>
+    <input type="date" id="purchase_date" name="purchase_date" value="{{ asset.purchase_date or '' }}">
+
+    <label for="cost">Cost</label>
+    <input type="number" step="0.01" id="cost" name="cost" value="{{ asset.cost or '' }}">
+
+    <!-- optional user_id (leave blank when not applicable) -->
+    <label for="user_id">User ID (optional)</label>
+    <input type="number" id="user_id" name="user_id" value="{{ asset.user_id or '' }}">
+
+    <div style="margin-top:12px;">
+        <button type="submit">Update Asset</button>
+        <a href="{{ url_for('manage_assets') }}"><button type="button">Cancel</button></a>
+    </div>
+</form>
+
+{% endblock %}

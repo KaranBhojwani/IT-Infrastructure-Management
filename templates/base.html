@@ -1,28 +1,42 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{{ title or "ITIM Portal" }}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
-    <header>
-        <h1>ITIM Management Portal</h1>
-        {% if session.username %}
-        <div class="user-info">
-            Logged in as <strong>{{ session.username }}</strong> ({{ session.role }})
-            | <a href="{{ url_for('logout') }}">Logout</a>
-        </div>
-        {% endif %}
-    </header>
 
-    <main>
-        {% block content %}{% endblock %}
-    </main>
+<header>
+    <h1>ITIM Management Portal</h1>
 
-    <footer>
-        <p>&copy; 2025 IT Infrastructure Management</p>
-    </footer>
+    {% if session.username %}
+    <div class="user-info">
+        Logged in as <strong>{{ session.username }}</strong> ({{ session.role }})
+        | <a href="{{ url_for('logout') }}">Logout</a>
+    </div>
+    {% endif %}
+</header>
+
+
+<main>
+    <!-- Flash messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+
+
+<footer>
+    <p>&copy; 2025 IT Infrastructure Management</p>
+</footer>
+
 </body>
 </html>

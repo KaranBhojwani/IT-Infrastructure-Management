@@ -1,9 +1,16 @@
 import mysql.connector
+from mysql.connector import Error
 
 def get_db_connection():
-    return mysql.connector.connect(
-        host="localhost",      # change if needed
-        user="root",           # your MySQL username
-        password="***REMOVED***",           # your MySQL password
-        database="itim"        # name of your DB
-    )
+    try:
+        conn = mysql.connector.connect(
+            host="localhost",
+            user="root",
+            password="***REMOVED***",
+            database="itim",
+            autocommit=True  # ✅ Ensures queries commit immediately
+        )
+        return conn
+    except Error as e:
+        print(f"Database connection error: {e}")
+        return None
