@@ -1,4 +1,3 @@
-# models/licensing.py
 from db_config import get_db_connection
 
 def fetch_licenses(conn=None):
@@ -20,19 +19,17 @@ def fetch_installed_software(conn=None):
         conn = get_db_connection()
         close = True
     cursor = conn.cursor(dictionary=True)
-    # join with assets to get asset_name
     cursor.execute("""
-        SELECT s.id, s.asset_id, a.name AS asset_name, s.software_name
+        SELECT s.id, s.asset_id, a.asset_name, s.software_name
         FROM installed_software s
         JOIN assets a ON a.asset_id = s.asset_id
-        ORDER BY a.name
+        ORDER BY a.asset_name
     """)
     rows = cursor.fetchall()
     cursor.close()
     if close:
         conn.close()
     return rows
-
 
 def clear_previous_scan_entries(conn=None):
     close = False
