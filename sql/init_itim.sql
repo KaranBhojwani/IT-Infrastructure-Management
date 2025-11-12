@@ -157,3 +157,37 @@ CREATE TABLE IF NOT EXISTS `compliance_scans` (
     FOREIGN KEY (`license_id`) REFERENCES `licenses`(`license_id`)
     ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+/* ============================================
+   SAMPLE LICENSES
+============================================ */
+
+INSERT INTO licenses (
+    software_name,
+    license_key,
+    license_type,
+    total_seats,
+    used_seats,
+    expiry_date,
+    vendor_name
+)
+VALUES
+    ('Microsoft Office', 'OFFICE-XXXX', 'Subscription', 2, 1, '2026-01-01', 'Microsoft'),
+    ('Adobe Photoshop', 'PS-YYYY', 'Perpetual', 1, 0, NULL, 'Adobe');
+
+INSERT INTO assets (asset_name, asset_type, purchase_date, status, owner, cost, user_id)
+VALUES
+  ('Dell Latitude 7420', 'Laptop', '2023-01-15', 'active', 'Mani', 1200.00, 2),
+  ('HP Monitor 24"', 'Monitor', '2022-06-20', 'active', 'Shaman', 199.99, 3),
+  ('Workstation-01', 'Desktop', '2022-07-01', 'active', 'John', 850.00, 2);
+
+
+INSERT INTO installed_software (asset_id, software_name, installed_on)
+VALUES
+  (2, 'Microsoft Office', '2024-02-10'),
+  (3, 'Microsoft Office', '2024-03-01'),
+  (4, 'Microsoft Office', '2024-04-05'),  -- total 3 installations for Office (license has 2 seats) => violation
+  (2, 'Some Unknown Tool', '2024-05-01'),  -- unlicensed => violation
+  (3, 'Adobe Photoshop', '2024-02-12');    -- licensed & within limit => OK
+
