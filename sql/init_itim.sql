@@ -103,3 +103,57 @@ VALUES
 ============================================ */
 
 SELECT 'Initialization complete' AS info;
+
+
+/* ============================================
+   LICENSES TABLE
+============================================ */
+
+-- 1. licenses table
+CREATE TABLE IF NOT EXISTS `licenses` (
+  `license_id` INT NOT NULL AUTO_INCREMENT,
+  `software_name` VARCHAR(255) NOT NULL,
+  `license_key` VARCHAR(255) NULL,
+  `license_type` VARCHAR(100),
+  `total_seats` INT DEFAULT 1,
+  `used_seats` INT DEFAULT 0,
+  `expiry_date` DATE NULL,
+  `vendor_name` VARCHAR(255),
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`license_id`),
+  UNIQUE KEY `uq_software_name` (`software_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 2. installed_software table (maps asset -> software)
+CREATE TABLE IF NOT EXISTS `installed_software` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `asset_id` INT NOT NULL,
+  `software_name` VARCHAR(255) NOT NULL,
+  `installed_on` DATE NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX (`asset_id`),
+  CONSTRAINT `fk_installed_asset`
+    FOREIGN KEY (`asset_id`) REFERENCES `assets`(`asset_id`)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 3. compliance_scans table (store last scan results)
+CREATE TABLE IF NOT EXISTS `compliance_scans` (
+  `scan_id` INT NOT NULL AUTO_INCREMENT,
+  `asset_id` INT NULL,
+  `license_id` INT NULL,
+  `software_name` VARCHAR(255) NOT NULL,
+  `is_compliant` TINYINT(1) NOT NULL DEFAULT 0,
+  `scan_details` TEXT,
+  `scanned_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`scan_id`),
+  INDEX (`asset_id`),
+  INDEX (`license_id`),
+  CONSTRAINT `fk_scan_asset`
+    FOREIGN KEY (`asset_id`) REFERENCES `assets`(`asset_id`)
+    ON DELETE SET NULL,
+  CONSTRAINT `fk_scan_license`
+    FOREIGN KEY (`license_id`) REFERENCES `licenses`(`license_id`)
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

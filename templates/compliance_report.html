@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <h2>Software Compliance Report</h2>
+  {% if report and report|length > 0 %}
+    <p style="color:red; font-weight:bold;">Found {{ report|length }} violation(s)</p>
+    <table class="table">
+      <thead>
+        <tr><th>Asset</th><th>Software</th><th>Details</th></tr>
+      </thead>
+      <tbody>
+        {% for r in report %}
+          <tr>
+            <td>{{ r.asset_name }}</td>
+            <td>{{ r.software }}</td>
+            <td>{{ r.details }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p style="color:green;">✅ No unlicensed installations found.</p>
+  {% endif %}
+  <p><a href="{{ url_for('admin_dashboard') }}">Back to Admin Dashboard</a></p>
+{% endblock %}

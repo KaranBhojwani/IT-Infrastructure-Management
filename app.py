@@ -1,7 +1,9 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from datetime import datetime
 from db_config import get_db_connection  # ✅ Using external DB config
+from utils.compliance import run_compliance_scan
 import bcrypt  # ✅ For bcrypt password checking
+
 
 app = Flask(__name__)
 app.secret_key = "supersecretkey"
@@ -259,6 +261,56 @@ def search_assets_employee():
     conn.close()
     return render_template("employee_assets.html", assets=assets, search_query=query)
 
+
+
+
+# =======================================================
+#                 ACCESS CONTROL HELPERS
+# =======================================================
+from functools import wraps
+
+def login_required(f):
+    """Ensure user is logged in before accessing a route."""
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if 'user_id' not in session:
+            flash("Please log in first.", "warning")
+            return redirect(url_for('login'))
+        return f(*args, **kwargs)
+    return wrapper
+
+
+def role_required(required_role):
+    """Restrict access to users with the required role."""
+    def decorator(f):
+        @wraps(f)
+        def wrapper(*args, **kwargs):
+            if 'role' not in session:
+                flash("Access denied. Please log in.", "danger")
+                return redirect(url_for('login'))
+            if session['role'] != required_role:
+                flash("Unauthorized access.", "danger")
+                return render_template("unauthorized.html")
+            return f(*args, **kwargs)
+        return wrapper
+    return decorator
+
+@app.route('/admin/compliance_scan')
+@login_required
+@role_required('admin')
+def admin_compliance_scan():
+    try:
+        report = run_compliance_scan()
+        if len(report) == 0:
+            flash("Compliance scan completed: no violations found.", "success")
+        else:
+            flash(f"Compliance scan completed: {len(report)} violation(s) found.", "danger")
+        return render_template('compliance_report.html', report=report)
+    except Exception as e:
+        # log error
+        app.logger.error("Compliance scan error: %s", e)
+        flash("Error running compliance scan. Check server logs.", "danger")
+        return redirect(url_for('admin_dashboard'))
 
 # =======================================================
 #                           MAIN
