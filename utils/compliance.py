@@ -7,16 +7,19 @@ from models.licensing import (
 )
 from db_config import get_db_connection
 from collections import defaultdict
+from datetime import datetime
 
 
 def run_compliance_scan():
     """
-    Performs a compliance check:
-      1. Fetches all installed software and license data
-      2. Updates license seat usage counts
-      3. Detects unlicensed or overused software
-      4. Records results in compliance_scans
-      5. Returns only violation records (one per asset-software pair)
+    Performs a compliance check between installed and licensed software.
+
+    Steps:
+      1. Fetch all installed software and license data
+      2. Count installations and update license usage
+      3. Detect unlicensed or overused software
+      4. Store results in the compliance_scans table
+      5. Return violations and scan timestamp
     """
     conn = get_db_connection()
     try:
@@ -41,21 +44,21 @@ def run_compliance_scan():
         # === Clear old scan data ===
         clear_previous_scan_entries(conn)
 
-        # === Update license usage counts ===
+        # === Update used seat counts ===
         for sw_lc, lic_row in license_lookup.items():
             used = global_count.get(sw_lc, 0)
             update_license_used_seats(lic_row['software_name'], used, conn)
 
-        # === Run compliance checks ===
+        # === Check compliance ===
         report = []
         for asset_id, installed_list in per_asset.items():
-            seen_software = set()  # ✅ avoid duplicates per asset-software
+            seen_software = set()  # ✅ Prevent duplicate entries
             for itm in installed_list:
                 software = itm['software']
                 asset_name = itm['asset_name']
                 sw_lc = software.lower()
 
-                # ✅ Skip duplicates
+                # Skip duplicate checks for same asset-software
                 if sw_lc in seen_software:
                     continue
                 seen_software.add(sw_lc)
@@ -75,6 +78,7 @@ def run_compliance_scan():
                     # --- License exists, check seat usage ---
                     total = lic.get('total_seats', 0) or 0
                     used = global_count.get(sw_lc, 0)
+
                     if used > total:
                         details = f"License seats exceeded. Used {used} / {total}."
                         insert_scan_record(asset_id, lic['license_id'], software, False, details, conn)
@@ -84,7 +88,17 @@ def run_compliance_scan():
                             'details': details,
                             'is_compliant': False
                         })
-        return report
+                    else:
+                        # Compliant software — recorded but not shown in violation list
+                        details = f"Compliant. Used {used} / {total}."
+                        insert_scan_record(asset_id, lic['license_id'], software, True, details, conn)
+
+        # === Return scan result summary ===
+        result = {
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "violations": report
+        }
+        return result
 
     finally:
         conn.close()
