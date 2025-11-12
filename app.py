@@ -300,14 +300,17 @@ def role_required(required_role):
 @role_required('admin')
 def admin_compliance_scan():
     try:
-        report = run_compliance_scan()
+        result = run_compliance_scan()
+        report = result["violations"]
+        timestamp = result["timestamp"]
+
         if len(report) == 0:
             flash("Compliance scan completed: no violations found.", "success")
         else:
             flash(f"Compliance scan completed: {len(report)} violation(s) found.", "danger")
-        return render_template('compliance_report.html', report=report)
+
+        return render_template('compliance_report.html', report=report, timestamp=timestamp)
     except Exception as e:
-        # log error
         app.logger.error("Compliance scan error: %s", e)
         flash("Error running compliance scan. Check server logs.", "danger")
         return redirect(url_for('admin_dashboard'))
