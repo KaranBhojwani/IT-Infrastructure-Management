@@ -1,7 +1,10 @@
 {% extends "base.html" %}
-
 {% block content %}
   <h2>Software Compliance Report</h2>
+  {% if timestamp %}
+  <p><strong>Last Scan Run:</strong> {{ timestamp }}</p>
+  {% endif %}
+
   {% if report and report|length > 0 %}
     <p style="color:red; font-weight:bold;">Found {{ report|length }} violation(s)</p>
     <table class="table">
