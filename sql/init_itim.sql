@@ -185,9 +185,9 @@ VALUES
 
 INSERT INTO installed_software (asset_id, software_name, installed_on)
 VALUES
-  (2, 'Microsoft Office', '2024-02-10'),
-  (3, 'Microsoft Office', '2024-03-01'),
-  (4, 'Microsoft Office', '2024-04-05'),  -- total 3 installations for Office (license has 2 seats) => violation
-  (2, 'Some Unknown Tool', '2024-05-01'),  -- unlicensed => violation
-  (3, 'Adobe Photoshop', '2024-02-12');    -- licensed & within limit => OK
+  (3, 'Microsoft Office', '2024-02-10'),
+  (4, 'Microsoft Office', '2024-03-01'),
+  (3, 'Microsoft Office', '2024-04-05'),  -- total 3 Office installs (license = 2) => violation
+  (3, 'Some Unknown Tool', '2024-05-01'),  -- unlicensed => violation
+  (4, 'Adobe Photoshop', '2024-02-12');    -- licensed => OK
 
