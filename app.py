@@ -297,7 +297,7 @@ def role_required(required_role):
 
 # =======================================================
 #                ADMIN: LICENSE MANAGEMENT
-# =======================================================
+# =======================================================cd
 
 @app.route('/admin/compliance_scan')
 @login_required
@@ -330,6 +330,34 @@ def manage_licenses():
     cursor.close()
     conn.close()
     return render_template('manage_licenses.html', licenses=licenses)
+
+@app.route('/add_license', methods=['GET', 'POST'])
+@login_required
+@role_required('admin')
+def add_license():
+    if request.method == 'POST':
+        software_name = request.form['software_name']
+        license_key = request.form['license_key']
+        license_type = request.form['license_type']
+        total_seats = request.form['total_seats']
+        expiry_date = request.form['expiry_date'] or None
+        vendor_name = request.form['vendor_name']
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            INSERT INTO licenses (software_name, license_key, license_type, total_seats, expiry_date, vendor_name)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """, (software_name, license_key, license_type, total_seats, expiry_date, vendor_name))
+        conn.commit()
+        cursor.close()
+        conn.close()
+
+        flash("License added successfully!", "success")
+        return redirect(url_for('manage_licenses'))
+
+    return render_template('add_license.html')
+
 
 # =======================================================
 #                           MAIN
