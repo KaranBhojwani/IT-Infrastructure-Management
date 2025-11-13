@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Add Software License</h2>
+
+<form method="POST" action="{{ url_for('add_license') }}">
+  <label>Software Name:</label><br>
+  <input type="text" name="software_name" required><br><br>
+
+  <label>License Key:</label><br>
+  <input type="text" name="license_key"><br><br>
+
+  <label>License Type:</label><br>
+  <input type="text" name="license_type"><br><br>
+
+  <label>Total Seats:</label><br>
+  <input type="number" name="total_seats" min="1" value="1"><br><br>
+
+  <label>Expiry Date:</label><br>
+  <input type="date" name="expiry_date"><br><br>
+
+  <label>Vendor Name:</label><br>
+  <input type="text" name="vendor_name"><br><br>
+
+  <button type="submit">Save License</button>
+</form>
+
+<a href="{{ url_for('manage_licenses') }}">Back to License List</a>
+{% endblock %}
