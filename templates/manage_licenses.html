@@ -27,8 +27,8 @@
       <td>{{ l.used_seats }}</td>
       <td>{{ l.expiry_date or 'N/A' }}</td>
       <td>
-  <a href="{{ url_for('edit_license', license_id=l.license_id) }}">✏️ Edit</a> |
-  <a href="{{ url_for('delete_license', license_id=l.license_id) }}" onclick="return confirm('Delete this license?');">🗑️ Delete</a>
+  <a href="{{ url_for('edit_license', license_id=l.license_id) }}"> Edit</a> |
+  <a href="{{ url_for('delete_license', license_id=l.license_id) }}" onclick="return confirm('Delete this license?');">Delete</a>
 </td>
 
     </tr>
