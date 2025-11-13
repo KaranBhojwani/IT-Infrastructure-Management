@@ -359,6 +359,20 @@ def add_license():
     return render_template('add_license.html')
 
 
+@app.route('/delete_license/<int:license_id>')
+@login_required
+@role_required('admin')
+def delete_license(license_id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM licenses WHERE license_id=%s", (license_id,))
+    conn.commit()
+    cursor.close()
+    conn.close()
+    flash("License deleted successfully!", "success")
+    return redirect(url_for('manage_licenses'))
+
+
 # =======================================================
 #                           MAIN
 # =======================================================
