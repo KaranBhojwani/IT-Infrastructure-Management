@@ -295,6 +295,10 @@ def role_required(required_role):
         return wrapper
     return decorator
 
+# =======================================================
+#                ADMIN: LICENSE MANAGEMENT
+# =======================================================
+
 @app.route('/admin/compliance_scan')
 @login_required
 @role_required('admin')
@@ -314,6 +318,18 @@ def admin_compliance_scan():
         app.logger.error("Compliance scan error: %s", e)
         flash("Error running compliance scan. Check server logs.", "danger")
         return redirect(url_for('admin_dashboard'))
+    
+@app.route('/manage_licenses')
+@login_required
+@role_required('admin')
+def manage_licenses():
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    cursor.execute("SELECT * FROM licenses ORDER BY created_at DESC")
+    licenses = cursor.fetchall()
+    cursor.close()
+    conn.close()
+    return render_template('manage_licenses.html', licenses=licenses)
 
 # =======================================================
 #                           MAIN
