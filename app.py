@@ -359,6 +359,50 @@ def add_license():
     return render_template('add_license.html')
 
 
+@app.route('/admin/licenses/edit/<int:license_id>', methods=['GET', 'POST'])
+@login_required
+@role_required('admin')
+def edit_license(license_id):
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+
+    # Fetch the license to edit
+    cursor.execute("SELECT * FROM licenses WHERE license_id = %s", (license_id,))
+    license_row = cursor.fetchone()
+
+    if not license_row:
+        flash("License not found.", "danger")
+        return redirect(url_for('manage_licenses'))
+
+    if request.method == 'POST':
+        software_name = request.form['software_name'].strip()
+        license_key = request.form['license_key'].strip()
+        license_type = request.form['license_type'].strip()
+        total_seats = request.form['total_seats']
+        expiry_date = request.form['expiry_date']
+        vendor_name = request.form['vendor_name']
+
+        cursor.execute("""
+            UPDATE licenses
+            SET software_name=%s, license_key=%s, license_type=%s,
+                total_seats=%s, expiry_date=%s, vendor_name=%s
+            WHERE license_id=%s
+        """, (software_name, license_key, license_type, total_seats,
+              expiry_date, vendor_name, license_id))
+
+        conn.commit()
+        cursor.close()
+        conn.close()
+
+        flash("License updated successfully!", "success")
+        return redirect(url_for('manage_licenses'))
+
+    cursor.close()
+    conn.close()
+
+    return render_template("edit_license.html", license=license_row)
+
+
 @app.route('/delete_license/<int:license_id>')
 @login_required
 @role_required('admin')
