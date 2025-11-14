@@ -3,6 +3,9 @@ from datetime import datetime
 from db_config import get_db_connection  # ✅ Using external DB config
 from utils.compliance import run_compliance_scan
 import bcrypt  # ✅ For bcrypt password checking
+from utils.notify import run_expiry_check
+from models.notifications import fetch_unread_notifications, mark_notification_read
+
 
 
 app = Flask(__name__)
