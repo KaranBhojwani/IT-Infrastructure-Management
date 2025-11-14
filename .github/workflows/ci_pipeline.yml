@@ -79,7 +79,7 @@ jobs:
             --cov-report=xml:ci-reports/coverage.xml \
             --cov-report=html:ci-reports/coverage_html
 
-          # Extract coverage percent
+          # Extract coverage percent (safe heredoc)
           COVERAGE_PERCENT=$(python3 << 'EOF'
 import xml.etree.ElementTree as ET
 
@@ -95,9 +95,8 @@ EOF
 
           echo "Detected Coverage: $COVERAGE_PERCENT"
 
-          # Enforce minimum threshold
           python3 << EOF
-import os, sys
+import sys, os
 cov = float(os.getenv("COVERAGE_PERCENT", "0"))
 threshold = float("${{ env.COVERAGE_FAIL_UNDER }}")
 if cov < threshold:
@@ -105,6 +104,7 @@ if cov < threshold:
     sys.exit(1)
 print(f"✅ Coverage {cov:.2f}% meets required {threshold}%")
 EOF
+
 
       - name: Upload coverage report artifact
         uses: actions/upload-artifact@v4
