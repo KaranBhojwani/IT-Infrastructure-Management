@@ -107,7 +107,7 @@ def manage_assets():
         like = f"%{query}%"
         cursor.execute("""
             SELECT * FROM assets
-            WHERE name LIKE %s OR asset_type LIKE %s
+            WHERE asset_name LIKE %s OR asset_type LIKE %s
             ORDER BY asset_id DESC
         """, (like, like))
     else:
@@ -137,7 +137,7 @@ def add_asset():
         conn = get_db_connection()
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO assets (name, asset_type, owner, status, purchase_date, cost, user_id)
+            INSERT INTO assets (asset_name, asset_type, owner, status, purchase_date, cost, user_id)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
         """, (name, asset_type, owner, status, purchase_date, cost, user_id))
         conn.commit()
@@ -161,7 +161,7 @@ def update_asset(asset_id):
 
     try:
         if request.method == 'POST':
-            name = request.form.get('name', '').strip()
+            asset_name = request.form.get('name', '').strip()
             asset_type = request.form.get('asset_type', '').strip()
             owner = request.form.get('owner', '').strip() or None
             status = request.form.get('status', '').strip() or None
@@ -177,7 +177,7 @@ def update_asset(asset_id):
 
             cursor.execute("""
                 UPDATE assets SET 
-                    name=%s, asset_type=%s, owner=%s, status=%s,
+                    asset_name=%s, asset_type=%s, owner=%s, status=%s,
                     purchase_date=%s, cost=%s, user_id=%s
                 WHERE asset_id=%s
             """, (name, asset_type, owner, status, purchase_date, cost, user_id, asset_id))
