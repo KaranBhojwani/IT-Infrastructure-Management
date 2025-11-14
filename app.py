@@ -440,6 +440,15 @@ def admin_notifications():
     return render_template("notifications.html", notifications=notifications)
 
 
+@app.route('/admin/notifications/read/<int:notification_id>')
+@login_required
+@role_required('admin')
+def read_notification(notification_id):
+    mark_notification_read(notification_id)
+    return redirect(url_for('admin_notifications'))
+
+
+
 # =======================================================
 #                           MAIN
 # =======================================================
