@@ -432,6 +432,13 @@ def admin_check_expiry():
 
     return redirect(url_for('admin_dashboard'))
 
+@app.route('/admin/notifications')
+@login_required
+@role_required('admin')
+def admin_notifications():
+    notifications = fetch_unread_notifications()
+    return render_template("notifications.html", notifications=notifications)
+
 
 # =======================================================
 #                           MAIN
