@@ -1,4 +1,5 @@
 from db_config import get_db_connection
+from datetime import date, timedelta
 
 def fetch_licenses(conn=None):
     close = False
