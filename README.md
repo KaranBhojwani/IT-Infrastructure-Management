@@ -106,6 +106,10 @@ npm test
 # Run tests with coverage
 npm run test:coverage
 ```
+## CI Status
+
+![CI](https://github.com/USER/REPO/actions/workflows/ci_pipeline.yml/badge.svg)
+![Coverage](https://img.shields.io/badge/coverage-unknown-blue)
 
 ## 📄 License
 

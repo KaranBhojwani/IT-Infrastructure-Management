@@ -8,3 +8,9 @@ __pycache__/
 # Ignore local environment files
 .env
 .pytest_cache/
+
+
+# CI artifacts
+ci-reports/
+build_artifact/
+ci-artifact.zip
