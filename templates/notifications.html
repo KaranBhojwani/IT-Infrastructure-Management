@@ -1,1 +1,33 @@
-shsh
+{% extends "base.html" %}
+{% block content %}
+
+<h2>Notifications</h2>
+
+{% if notifications %}
+<table class="table">
+    <tr>
+        <th>Title</th>
+        <th>Message</th>
+        <th>Created</th>
+        <th>Action</th>
+    </tr>
+
+    {% for n in notifications %}
+    <tr>
+        <td>{{ n.title }}</td>
+        <td>{{ n.message }}</td>
+        <td>{{ n.created_at }}</td>
+        <td>
+            <a href="{{ url_for('read_notification', notification_id=n.notification_id) }}">
+                Mark Read
+            </a>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+
+{% else %}
+<p>No new notifications 🎉</p>
+{% endif %}
+
+{% endblock %}
