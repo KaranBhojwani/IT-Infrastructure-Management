@@ -1,80 +1,70 @@
-name: 🧩 CI Pipeline (Build → Test → Coverage → Lint → Security → Artifact)
+name: CI Pipeline (Build → Test → Coverage → Lint → Security → Artifact)
 
 on:
   push:
-    branches:
-      - '**'
+    branches: ['**']
   pull_request:
-    branches:
-      - '**'
+    branches: ['**']
 
 permissions:
   contents: write
-  actions: write
 
 env:
   PYTHON_VERSION: "3.12"
-  COVERAGE_FAIL_UNDER: "70.0"
+  COVERAGE_FAIL_UNDER: "70"
 
 jobs:
 
   build:
-    name: 🧱 Build / Install deps
+    name: Build / Install Deps
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
-      
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-          cache: "pip"
+          cache: pip
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
+          pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest pytest-cov coverage pylint flake8 flake8-html bandit xmltodict
+          pip install pytest pytest-cov coverage flake8 pylint bandit flake8-html
 
   test:
-    name: 🧪 Run tests + coverage
+    name: Test + Coverage
     runs-on: ubuntu-latest
     needs: build
 
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Install test deps
-        run: |
-          pip install -r requirements.txt
-          pip install pytest pytest-cov coverage xmltodict
+        run: pip install -r requirements.txt pytest pytest-cov coverage
 
-      - name: Run pytest coverage
+      - name: Run pytest + generate coverage.xml
         run: |
           mkdir -p ci-reports
-          pytest --cov=. \
-            --cov-report=xml:ci-reports/coverage.xml \
-            --cov-report=html:ci-reports/coverage_html
+          coverage run -m pytest
+          coverage xml -o ci-reports/coverage.xml
+          coverage html -d ci-reports/coverage_html
 
-      - name: Enforce coverage threshold
+      - name: Enforce minimum coverage
         run: |
-          python3 -c "
-import xml.etree.ElementTree as ET, sys
-try:
-    tree = ET.parse('ci-reports/coverage.xml')
-    rate = float(tree.getroot().attrib.get('line-rate', 0)) * 100
-except:
-    rate = 0.0
-print('Detected Coverage:', rate)
-if rate < float('${{ env.COVERAGE_FAIL_UNDER }}'):
-    print('❌ Coverage too low')
-    sys.exit(1)
-print('✅ Coverage OK')
-"
+          RATE=$(grep 'line-rate' ci-reports/coverage.xml | head -1 | sed 's/.*line-rate=\"//;s/\".*//')
+          PERCENT=$(awk "BEGIN {print $RATE * 100}")
+          echo "Detected coverage: $PERCENT%"
+          REQUIRED=${{ env.COVERAGE_FAIL_UNDER }}
+          RESULT=$(awk "BEGIN {print ($PERCENT < $REQUIRED)}")
+          if [ "$RESULT" -eq 1 ]; then
+            echo "❌ Coverage below threshold ($REQUIRED%)"
+            exit 1
+          fi
+          echo "✅ Coverage OK"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -82,30 +72,25 @@ print('✅ Coverage OK')
           path: ci-reports/
 
   lint:
-    name: 🧹 Lint
+    name: Lint (flake8 + pylint)
     runs-on: ubuntu-latest
     needs: test
 
     steps:
       - uses: actions/checkout@v4
-      
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install lint tools
-        run: |
-          pip install flake8 pylint flake8-html
-
-      - name: Flake8 Report
+      - name: Run flake8
         run: |
           mkdir -p ci-reports/flake8
           flake8 . --format=html --htmldir=ci-reports/flake8 || true
 
-      - name: Pylint Report
+      - name: Run pylint
         run: |
           mkdir -p ci-reports/pylint
-          pylint app.py tests > ci-reports/pylint/pylint.txt || true
+          pylint app.py tests > ci-reports/pylint/report.txt || true
 
       - uses: actions/upload-artifact@v4
         with:
@@ -113,22 +98,20 @@ print('✅ Coverage OK')
           path: ci-reports/
 
   security:
-    name: 🔒 Bandit Scan
+    name: Security Scan (Bandit)
     runs-on: ubuntu-latest
     needs: lint
 
     steps:
       - uses: actions/checkout@v4
-      
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Bandit Scan
+      - name: Bandit scan
         run: |
-          pip install bandit
           mkdir -p ci-reports/bandit
-          bandit -r . -f html -o ci-reports/bandit/bandit.html || true
+          bandit -r . -f html -o ci-reports/bandit/index.html || true
 
       - uses: actions/upload-artifact@v4
         with:
@@ -136,7 +119,7 @@ print('✅ Coverage OK')
           path: ci-reports/
 
   package:
-    name: 📦 Build deployment artifact
+    name: Deployment Artifact
     runs-on: ubuntu-latest
     needs: security
 
