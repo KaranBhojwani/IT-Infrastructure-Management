@@ -72,3 +72,21 @@ def update_license_used_seats(software_name, used_count, conn=None):
     cursor.close()
     if close:
         conn.close()
+
+def fetch_expiring_licenses(days=30, conn=None):
+    close = False
+    if conn is None:
+        conn = get_db_connection()
+        close = True
+    cur = conn.cursor(dictionary=True)
+    cur.execute("""
+        SELECT * FROM licenses
+        WHERE expiry_date IS NOT NULL
+          AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL %s DAY)
+        ORDER BY expiry_date ASC
+    """, (days,))
+    rows = cur.fetchall()
+    cur.close()
+    if close:
+        conn.close()
+    return rows
