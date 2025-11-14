@@ -1,3 +1,11 @@
+# ------------------------------------------
+# Central CI Pipeline for ITIM Project
+# Stages: Build → Test → Coverage → Lint → Security → Artifact
+# Author: Shaman
+# ------------------------------------------
+
+
+
 name: 🧩 CI Pipeline (Build → Test → Coverage → Lint → Security → Artifact)
 
 # Run for every push (any branch) and for PRs on any branch
