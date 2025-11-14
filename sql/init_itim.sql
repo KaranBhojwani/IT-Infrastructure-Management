@@ -103,3 +103,108 @@ VALUES
 ============================================ */
 
 SELECT 'Initialization complete' AS info;
+
+
+/* ============================================
+   LICENSES TABLE
+============================================ */
+
+-- 1. licenses table
+CREATE TABLE IF NOT EXISTS `licenses` (
+  `license_id` INT NOT NULL AUTO_INCREMENT,
+  `software_name` VARCHAR(255) NOT NULL,
+  `license_key` VARCHAR(255) NULL,
+  `license_type` VARCHAR(100),
+  `total_seats` INT DEFAULT 1,
+  `used_seats` INT DEFAULT 0,
+  `expiry_date` DATE NULL,
+  `vendor_name` VARCHAR(255),
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`license_id`),
+  UNIQUE KEY `uq_software_name` (`software_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 2. installed_software table (maps asset -> software)
+CREATE TABLE IF NOT EXISTS `installed_software` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `asset_id` INT NOT NULL,
+  `software_name` VARCHAR(255) NOT NULL,
+  `installed_on` DATE NULL,
+  `created_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX (`asset_id`),
+  CONSTRAINT `fk_installed_asset`
+    FOREIGN KEY (`asset_id`) REFERENCES `assets`(`asset_id`)
+    ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 3. compliance_scans table (store last scan results)
+CREATE TABLE IF NOT EXISTS `compliance_scans` (
+  `scan_id` INT NOT NULL AUTO_INCREMENT,
+  `asset_id` INT NULL,
+  `license_id` INT NULL,
+  `software_name` VARCHAR(255) NOT NULL,
+  `is_compliant` TINYINT(1) NOT NULL DEFAULT 0,
+  `scan_details` TEXT,
+  `scanned_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`scan_id`),
+  INDEX (`asset_id`),
+  INDEX (`license_id`),
+  CONSTRAINT `fk_scan_asset`
+    FOREIGN KEY (`asset_id`) REFERENCES `assets`(`asset_id`)
+    ON DELETE SET NULL,
+  CONSTRAINT `fk_scan_license`
+    FOREIGN KEY (`license_id`) REFERENCES `licenses`(`license_id`)
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+--4.  Notifications table for expiry alerts
+CREATE TABLE IF NOT EXISTS notifications (
+  notification_id INT NOT NULL AUTO_INCREMENT,
+  user_id INT NULL,                -- who created it (system user or null)
+  license_id INT NULL,
+  title VARCHAR(255) NOT NULL,
+  message TEXT,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (notification_id),
+  INDEX (license_id),
+  CONSTRAINT fk_notification_license
+    FOREIGN KEY (license_id) REFERENCES licenses(license_id)
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+/* ============================================
+   SAMPLE LICENSES
+============================================ */
+
+INSERT INTO licenses (
+    software_name,
+    license_key,
+    license_type,
+    total_seats,
+    used_seats,
+    expiry_date,
+    vendor_name
+)
+VALUES
+    ('Microsoft Office', 'OFFICE-XXXX', 'Subscription', 2, 1, '2026-01-01', 'Microsoft'),
+    ('Adobe Photoshop', 'PS-YYYY', 'Perpetual', 1, 0, NULL, 'Adobe');
+
+INSERT INTO assets (asset_name, asset_type, purchase_date, status, owner, cost, user_id)
+VALUES
+  ('Dell Latitude 7420', 'Laptop', '2023-01-15', 'active', 'Mani', 1200.00, 2),
+  ('HP Monitor 24"', 'Monitor', '2022-06-20', 'active', 'Shaman', 199.99, 3),
+  ('Workstation-01', 'Desktop', '2022-07-01', 'active', 'John', 850.00, 2);
+
+
+INSERT INTO installed_software (asset_id, software_name, installed_on)
+VALUES
+  (3, 'Microsoft Office', '2024-02-10'),
+  (4, 'Microsoft Office', '2024-03-01'),
+  (3, 'Microsoft Office', '2024-04-05'),  -- total 3 Office installs (license = 2) => violation
+  (3, 'Some Unknown Tool', '2024-05-01'),  -- unlicensed => violation
+  (4, 'Adobe Photoshop', '2024-02-12');    -- licensed => OK
+

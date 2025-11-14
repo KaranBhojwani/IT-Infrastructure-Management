@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h2>Edit License</h2>
+
+<form method="POST">
+    <label>Software Name:</label>
+    <input type="text" name="software_name" value="{{ license.software_name }}" required>
+
+    <label>License Key:</label>
+    <input type="text" name="license_key" value="{{ license.license_key }}">
+
+    <label>License Type:</label>
+    <input type="text" name="license_type" value="{{ license.license_type }}">
+
+    <label>Total Seats:</label>
+    <input type="number" name="total_seats" value="{{ license.total_seats }}" required>
+
+    <label>Expiry Date:</label>
+    <input type="date" name="expiry_date" value="{{ license.expiry_date }}">
+
+    <label>Vendor Name:</label>
+    <input type="text" name="vendor_name" value="{{ license.vendor_name }}">
+
+    <button type="submit" class="btn">Save Changes</button>
+</form>
+
+<a href="{{ url_for('manage_licenses') }}">← Back</a>
+
+{% endblock %}
