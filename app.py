@@ -419,6 +419,19 @@ def delete_license(license_id):
     flash("License deleted successfully!", "success")
     return redirect(url_for('manage_licenses'))
 
+@app.route('/admin/check_expiry')
+@login_required
+@role_required('admin')
+def admin_check_expiry():
+    created = run_expiry_check(days=30)
+
+    if not created:
+        flash("No licenses expiring within 30 days.", "success")
+    else:
+        flash(f"{len(created)} license(s) are expiring soon!", "warning")
+
+    return redirect(url_for('admin_dashboard'))
+
 
 # =======================================================
 #                           MAIN
