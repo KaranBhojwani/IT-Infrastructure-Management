@@ -4,11 +4,8 @@
 # Author: Shaman
 # ------------------------------------------
 
-
-
 name: 🧩 CI Pipeline (Build → Test → Coverage → Lint → Security → Artifact)
 
-# Run for every push (any branch) and for PRs on any branch
 on:
   push:
     branches:
@@ -26,14 +23,14 @@ env:
   COVERAGE_FAIL_UNDER: "70.0"
 
 jobs:
-  # -------------------
-  # 1) BUILD / install deps
-  # -------------------
+
+  # --------------------------
+  # 1) BUILD
+  # --------------------------
   build:
     name: 🧱 Build / Install deps
     runs-on: ubuntu-latest
-    outputs:
-      python-version: ${{ env.PYTHON_VERSION }}
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -48,16 +45,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          # ensure test / reporting tools available
           pip install pytest pytest-cov coverage xmltodict pylint flake8 flake8-html bandit || true
 
-  # -------------------
+  # --------------------------
   # 2) TEST + COVERAGE
-  # -------------------
+  # --------------------------
   test:
     name: 🧪 Run tests + coverage
     runs-on: ubuntu-latest
     needs: build
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -75,36 +72,39 @@ jobs:
       - name: Run pytest with coverage
         run: |
           mkdir -p ci-reports
-          # run tests and produce xml/html coverage outputs
-          pytest --maxfail=1 --disable-warnings -q --cov=. --cov-report=xml:ci-reports/coverage.xml --cov-report=html:ci-reports/coverage_html
-          # extract coverage percent from XML
-          COVERAGE_PERCENT=$(python - <<'PY'
+
+          # Run tests + coverage
+          pytest --maxfail=1 --disable-warnings -q \
+            --cov=. \
+            --cov-report=xml:ci-reports/coverage.xml \
+            --cov-report=html:ci-reports/coverage_html
+
+          # Extract coverage percent
+          COVERAGE_PERCENT=$(python3 << 'EOF'
 import xml.etree.ElementTree as ET
+
 try:
-    tree = ET.parse('ci-reports/coverage.xml')
+    tree = ET.parse("ci-reports/coverage.xml")
     root = tree.getroot()
-    # try common attributes
-    if 'line-rate' in root.attrib:
-        rate = float(root.attrib['line-rate'])
-    else:
-        node = root.find('.//coverage')
-        rate = float(node.attrib.get('line-rate', 0.0)) if node is not None else 0.0
+    rate = float(root.attrib.get("line-rate", 0))
     print(rate * 100)
 except Exception:
     print(0.0)
-PY
+EOF
 )
-          echo "Coverage percent detected: $COVERAGE_PERCENT"
-          # enforce threshold
-          python - <<PY
-import sys, os
-cov = float(os.environ.get('COVERAGE_PERCENT','${COVERAGE_PERCENT}') or 0.0)
-threshold = float('${{ env.COVERAGE_FAIL_UNDER }}')
+
+          echo "Detected Coverage: $COVERAGE_PERCENT"
+
+          # Enforce minimum threshold
+          python3 << EOF
+import os, sys
+cov = float(os.getenv("COVERAGE_PERCENT", "0"))
+threshold = float("${{ env.COVERAGE_FAIL_UNDER }}")
 if cov < threshold:
-    print(f"❌ Coverage {cov:.2f}% is below threshold {threshold}%")
+    print(f"❌ Coverage {cov:.2f}% is below required {threshold}%")
     sys.exit(1)
-print(f"✅ Coverage {cov:.2f}% meets threshold {threshold}%")
-PY
+print(f"✅ Coverage {cov:.2f}% meets required {threshold}%")
+EOF
 
       - name: Upload coverage report artifact
         uses: actions/upload-artifact@v4
@@ -112,13 +112,14 @@ PY
           name: coverage-report
           path: ci-reports/
 
-  # -------------------
-  # 3) LINT (flake8 + pylint)
-  # -------------------
+  # --------------------------
+  # 3) LINT
+  # --------------------------
   lint:
     name: 🧹 Lint (flake8 + pylint)
     runs-on: ubuntu-latest
     needs: test
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -137,28 +138,26 @@ PY
           mkdir -p ci-reports/flake8
           flake8 . --format=html --htmldir=ci-reports/flake8 || true
 
-      - name: Run pylint (text + score)
+      - name: Run pylint
         run: |
           mkdir -p ci-reports/pylint
-          # Run pylint on project files (adjust target if you have src/)
           pylint app.py tests || true
           pylint app.py tests > ci-reports/pylint/pylint-report.txt || true
-          score=$(grep -o "rated at [0-9.]*" ci-reports/pylint/pylint-report.txt | awk '{print $3}' || echo 0)
-          echo "pylint-score=$score" >> $GITHUB_OUTPUT
 
       - name: Upload lint reports
         uses: actions/upload-artifact@v4
         with:
           name: lint-reports
-          path: ci-reports/flake8/
+          path: ci-reports/
 
-  # -------------------
-  # 4) SECURITY (bandit)
-  # -------------------
+  # --------------------------
+  # 4) SECURITY (Bandit)
+  # --------------------------
   security:
     name: 🔒 Security Scan (Bandit)
     runs-on: ubuntu-latest
     needs: lint
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -168,25 +167,26 @@ PY
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Run bandit (HTML)
+      - name: Run bandit
         run: |
           pip install bandit
           mkdir -p ci-reports/bandit
           bandit -r . -f html -o ci-reports/bandit/bandit-report.html || true
 
-      - name: Upload bandit report
+      - name: Upload bandit reports
         uses: actions/upload-artifact@v4
         with:
           name: bandit-report
           path: ci-reports/bandit/
 
-  # -------------------
-  # 5) PACKAGE / ARTIFACT (zip)
-  # -------------------
+  # --------------------------
+  # 5) PACKAGE ARTIFACT
+  # --------------------------
   package:
     name: 📦 Build deployment artifact
     runs-on: ubuntu-latest
     needs: security
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -195,7 +195,6 @@ PY
         run: |
           mkdir -p build_artifact
           cp -r . build_artifact/repo || true
-          # remove large/hidden folders if any, adjust as needed
           zip -r ci-artifact.zip build_artifact || true
 
       - name: Upload deployment artifact
