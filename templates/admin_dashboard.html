@@ -20,7 +20,22 @@
 </div>
 
 <div class="dashboard-actions">
-<a class="btn" href="{{ url_for('manage_licenses') }}">Manage Licenses</a>
+<a href="{{ url_for('manage_licenses') }}">
+    <button>Manage licenses</button>
+</a>
 </div>
+
+<div class="dashboard-actions">
+<a href="{{ url_for('admin_check_expiry') }}" class="btn btn-warning">
+   <button> Check Expiring Licenses</button> 
+</a>
+</div>
+
+<div class="dashboard-actions">
+<a href="{{ url_for('admin_notifications') }}" class="btn btn-info">
+    <button>View Notifications</button>
+</a>
+</div>
+
 
 {% endblock %}
