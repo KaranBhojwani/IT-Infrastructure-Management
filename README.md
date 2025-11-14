@@ -1,13 +1,13 @@
 # IT infrastructure management software
 
-**Project ID:** P03  
-**Course:** UE23CS341A  
-**Academic Year:** 2025  
-**Semester:** 5th Sem  
-**Campus:** RR  
-**Branch:** CSE  
-**Section:** E  
-**Team:** MONKS
+*Project ID:* P03  
+*Course:* UE23CS341A  
+*Academic Year:* 2025  
+*Semester:* 5th Sem  
+*Campus:* RR  
+*Branch:* CSE  
+*Section:* E  
+*Team:* MONKS
 
 ## 📋 Project Description
 
@@ -28,7 +28,7 @@ This repository contains the source code and documentation for the IT infrastruc
 - [@Thaman-N](https://github.com/Thaman-N)
 - [@v-s-v-i-s-h-w-a-s](https://github.com/v-s-v-i-s-h-w-a-s)
 
-## 👨‍⚖️ Faculty Supervisor
+## 👨‍⚖ Faculty Supervisor
 
 - [@rbanginwar](https://github.com/rbanginwar)
 
@@ -40,24 +40,24 @@ This repository contains the source code and documentation for the IT infrastruc
 
 ### Installation
 1. Clone the repository
-   ```bash
+   bash
    git clone https://github.com/pestechnology/PESU_RR_CSE_E_P03_IT_infrastructure_management_software_MONKS.git
    cd PESU_RR_CSE_E_P03_IT_infrastructure_management_software_MONKS
-   ```
+   
 
 2. Install dependencies
-   ```bash
+   bash
    # Add your installation commands here
-   ```
+   
 
 3. Run the application
-   ```bash
+   bash
    # Add your run commands here
-   ```
+   
 
 ## 📁 Project Structure
 
-```
+
 PESU_RR_CSE_E_P03_IT_infrastructure_management_software_MONKS/
 ├── src/                 # Source code
 ├── docs/               # Documentation
@@ -65,29 +65,29 @@ PESU_RR_CSE_E_P03_IT_infrastructure_management_software_MONKS/
 ├── .github/            # GitHub workflows and templates
 ├── README.md          # This file
 └── ...
-```
 
-## 🛠️ Development Guidelines
+
+## 🛠 Development Guidelines
 
 ### Branching Strategy
-- `main`: Production-ready code
-- `develop`: Development branch
-- `feature/*`: Feature branches
-- `bugfix/*`: Bug fix branches
+- main: Production-ready code
+- develop: Development branch
+- feature/*: Feature branches
+- bugfix/*: Bug fix branches
 
 ### Commit Messages
 Follow conventional commit format:
-- `feat:` New features
-- `fix:` Bug fixes
-- `docs:` Documentation changes
-- `style:` Code style changes
-- `refactor:` Code refactoring
-- `test:` Test-related changes
+- feat: New features
+- fix: Bug fixes
+- docs: Documentation changes
+- style: Code style changes
+- refactor: Code refactoring
+- test: Test-related changes
 
 ### Code Review Process
-1. Create feature branch from `develop`
+1. Create feature branch from develop
 2. Make changes and commit
-3. Create Pull Request to `develop`
+3. Create Pull Request to develop
 4. Request review from team members
 5. Merge after approval
 
@@ -99,13 +99,17 @@ Follow conventional commit format:
 
 ## 🧪 Testing
 
-```bash
+bash
 # Run tests
 npm test
 
 # Run tests with coverage
 npm run test:coverage
-```
+
+## CI Status
+
+![CI](https://github.com/USER/REPO/actions/workflows/ci_pipeline.yml/badge.svg)
+![Coverage](https://img.shields.io/badge/coverage-unknown-blue)
 
 ## 📄 License
 
@@ -113,7 +117,7 @@ This project is developed for educational purposes as part of the PES University
 
 ---
 
-**Course:** UE23CS341A  
-**Institution:** PES University  
-**Academic Year:** 2025  
-**Semester:** 5th Sem
+*Course:* UE23CS341A  
+*Institution:* PES University  
+*Academic Year:* 2025  
+*Semester:* 5th Sem

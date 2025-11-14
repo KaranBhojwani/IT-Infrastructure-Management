@@ -1,71 +1,180 @@
-name: 🧩 CI Pipeline
+name: CI Pipeline (Build → Test → Coverage → Lint → Security → Artifact)
 
 on:
-  # Run this pipeline automatically for any pull request to main or master
+  push:
+    branches: ['**']
   pull_request:
-    branches: [ main, master ]
+    branches: ['**']
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  PYTHON_VERSION: "3.12"
+  COVERAGE_FAIL_UNDER: "70"
 
 jobs:
-  build-test:
+
+  # ==========================
+  # 1) BUILD
+  # ==========================
+  build:
+    name: Build / Install deps
     runs-on: ubuntu-latest
-    name: 🧪 Build, Test & Verify
-
     steps:
-      # -------------------------------
-      # Step 1: Checkout the repository
-      # -------------------------------
-      - name: 🛎️ Checkout Code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      # -------------------------------
-      # Step 2: Set up Python environment
-      # -------------------------------
-      - name: 🐍 Set up Python 3.12
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
 
-      # -------------------------------
-      # Step 3: Install dependencies
-      # -------------------------------
-      - name: 📦 Install Dependencies
+      - name: Install dependencies
         run: |
-          echo "📦 Installing dependencies..."
-          python -m pip install --upgrade pip
+          pip install --upgrade pip
           pip install -r requirements.txt
-          echo "✅ Dependencies installed successfully."
 
-      # -------------------------------
-      # Step 4: Run Unit + Integration Tests
-      # -------------------------------
-      - name: 🧪 Run Tests (pytest)
+  # ==========================
+  # 2) TEST
+  # ==========================
+  test:
+    name: Run tests
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install test deps
         run: |
-          echo "🧪 Running test suite..."
-          pytest -v
-          TEST_RESULT=$?
-          if [ "$TEST_RESULT" -eq 0 ]; then
-            echo "✅ All tests passed successfully!"
-          else
-            echo "❌ Some tests failed — please check logs above."
+          pip install -r requirements.txt
+          pip install pytest pytest-cov coverage
+
+      - name: Run pytest
+        run: |
+          pytest -q
+
+  # ==========================
+  # 3) COVERAGE
+  # ==========================
+  coverage:
+    name: Coverage (≥70%)
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Run coverage
+        run: |
+          pip install -r requirements.txt pytest-cov coverage
+          mkdir -p ci-reports
+          coverage run -m pytest
+          coverage xml -o ci-reports/coverage.xml
+          coverage report
+
+      - name: Enforce coverage threshold
+        run: |
+          RATE=$(grep 'line-rate' ci-reports/coverage.xml | head -1 | sed 's/.line-rate=\"//;s/\".//')
+          PERCENT=$(awk "BEGIN {print $RATE * 100}")
+          echo "Coverage detected: $PERCENT%"
+          REQUIRED=${{ env.COVERAGE_FAIL_UNDER }}
+          if (( $(echo "$PERCENT < $REQUIRED" | bc -l) )); then
+            echo "❌ Coverage below required ${REQUIRED}%"
             exit 1
           fi
+          echo "✅ Coverage OK"
 
-      # -------------------------------
-      # Step 5: Linting (code style check)
-      # -------------------------------
-      - name: 🧹 Lint Code (flake8)
-        run: |
-          echo "🔍 Checking code style..."
-          pip install flake8
-          flake8 . --ignore=E501,W503 || true
-          echo "⚠️ Linting complete — style warnings ignored for now."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: ci-reports/coverage.xml
 
-      # -------------------------------
-      # Step 6: Security Scan (Bandit)
-      # -------------------------------
-      - name: 🔒 Security Scan (bandit)
+  # ==========================
+  # 4) LINT
+  # ==========================
+  lint:
+    name: Lint (flake8 + pylint)
+    runs-on: ubuntu-latest
+    needs: coverage
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install lint tools
         run: |
-          echo "🛡️ Running security scan..."
+          pip install flake8 pylint flake8-html
+
+      - name: flake8 report
+        run: |
+          mkdir -p ci-reports/lint
+          flake8 . --format=default > ci-reports/lint/flake8-report.txt || true
+
+      - name: pylint report
+        run: |
+          pylint app.py tests || true
+          pylint app.py tests > ci-reports/lint/pylint-report.txt || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lint-reports
+          path: ci-reports/lint/
+
+  # ==========================
+  # 5) SECURITY (BANDIT)
+  # ==========================
+  security:
+    name: Security Scan (Bandit)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Run Bandit
+        run: |
           pip install bandit
-          bandit -r . || true
-          echo "✅ Security scan completed successfully."
+          mkdir -p ci-reports/bandit
+          bandit -r . -f json -o ci-reports/bandit/bandit-report.json || true
+          bandit -r . -f cli -o ci-reports/bandit/bandit-report.txt || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bandit-report
+          path: ci-reports/bandit/
+
+  # ==========================
+  # 6) DEPLOYMENT ARTIFACT
+  # ==========================
+  package:
+    name: Deployment Artifact
+    runs-on: ubuntu-latest
+    needs: security
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build deployment artifact
+        run: |
+          mkdir -p ci-artifact
+          cp -r app.py ci-artifact/app.py || true
+          cp -r templates ci-artifact/templates || true
+          cp -r static ci-artifact/static || true
+          cp -r tests ci-artifact/tests || true
+          cp -r ci-reports ci-artifact/reports || true
+          zip -r itim-artifact.zip ci-artifact
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deployment-artifact
+          path: itim-artifact.zip
