@@ -1,5 +1,8 @@
 [MASTER]
-ignore=venv,__pycache__
+ignore=venv,__pycache__,.git
 
 [MESSAGES CONTROL]
-disable=C0114,C0115,C0116
+disable=C0111,C0103,C0114,C0115,C0116
+
+[FORMAT]
+max-line-length=120
