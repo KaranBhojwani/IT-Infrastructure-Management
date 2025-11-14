@@ -81,7 +81,7 @@ jobs:
 
       - name: Enforce coverage threshold
         run: |
-          RATE=$(grep 'line-rate' ci-reports/coverage.xml | head -1 | sed 's/.line-rate=\"//;s/\".//')
+          RATE=$(grep 'line-rate' ci-reports/coverage.xml | head -1 | sed 's/.*line-rate=\"//;s/\".*//')
           PERCENT=$(awk "BEGIN {print $RATE * 100}")
           echo "Coverage detected: $PERCENT%"
           REQUIRED=${{ env.COVERAGE_FAIL_UNDER }}
