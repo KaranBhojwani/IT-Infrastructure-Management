@@ -1,71 +1,197 @@
-name: 🧩 CI Pipeline
+name: 🧩 CI Pipeline (Build → Test → Coverage → Lint → Security → Artifact)
 
+# Run for every push (any branch) and for PRs on any branch
 on:
-  # Run this pipeline automatically for any pull request to main or master
+  push:
+    branches:
+      - '**'
   pull_request:
-    branches: [ main, master ]
+    branches:
+      - '**'
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  PYTHON_VERSION: "3.12"
+  COVERAGE_FAIL_UNDER: "70.0"
 
 jobs:
-  build-test:
+  # -------------------
+  # 1) BUILD / install deps
+  # -------------------
+  build:
+    name: 🧱 Build / Install deps
     runs-on: ubuntu-latest
-    name: 🧪 Build, Test & Verify
-
+    outputs:
+      python-version: ${{ env.PYTHON_VERSION }}
     steps:
-      # -------------------------------
-      # Step 1: Checkout the repository
-      # -------------------------------
-      - name: 🛎️ Checkout Code
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      # -------------------------------
-      # Step 2: Set up Python environment
-      # -------------------------------
-      - name: 🐍 Set up Python 3.12
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: "pip"
 
-      # -------------------------------
-      # Step 3: Install dependencies
-      # -------------------------------
-      - name: 📦 Install Dependencies
+      - name: Install base dependencies
         run: |
-          echo "📦 Installing dependencies..."
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          echo "✅ Dependencies installed successfully."
+          # ensure test / reporting tools available
+          pip install pytest pytest-cov coverage xmltodict pylint flake8 flake8-html bandit || true
 
-      # -------------------------------
-      # Step 4: Run Unit + Integration Tests
-      # -------------------------------
-      - name: 🧪 Run Tests (pytest)
-        run: |
-          echo "🧪 Running test suite..."
-          pytest -v
-          TEST_RESULT=$?
-          if [ "$TEST_RESULT" -eq 0 ]; then
-            echo "✅ All tests passed successfully!"
-          else
-            echo "❌ Some tests failed — please check logs above."
-            exit 1
-          fi
+  # -------------------
+  # 2) TEST + COVERAGE
+  # -------------------
+  test:
+    name: 🧪 Run tests + coverage
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      # -------------------------------
-      # Step 5: Linting (code style check)
-      # -------------------------------
-      - name: 🧹 Lint Code (flake8)
-        run: |
-          echo "🔍 Checking code style..."
-          pip install flake8
-          flake8 . --ignore=E501,W503 || true
-          echo "⚠️ Linting complete — style warnings ignored for now."
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
 
-      # -------------------------------
-      # Step 6: Security Scan (Bandit)
-      # -------------------------------
-      - name: 🔒 Security Scan (bandit)
+      - name: Install test deps
         run: |
-          echo "🛡️ Running security scan..."
+          pip install -r requirements.txt
+          pip install pytest pytest-cov coverage xmltodict || true
+
+      - name: Run pytest with coverage
+        run: |
+          mkdir -p ci-reports
+          # run tests and produce xml/html coverage outputs
+          pytest --maxfail=1 --disable-warnings -q --cov=. --cov-report=xml:ci-reports/coverage.xml --cov-report=html:ci-reports/coverage_html
+          # extract coverage percent from XML
+          COVERAGE_PERCENT=$(python - <<'PY'
+import xml.etree.ElementTree as ET
+try:
+    tree = ET.parse('ci-reports/coverage.xml')
+    root = tree.getroot()
+    # try common attributes
+    if 'line-rate' in root.attrib:
+        rate = float(root.attrib['line-rate'])
+    else:
+        node = root.find('.//coverage')
+        rate = float(node.attrib.get('line-rate', 0.0)) if node is not None else 0.0
+    print(rate * 100)
+except Exception:
+    print(0.0)
+PY
+)
+          echo "Coverage percent detected: $COVERAGE_PERCENT"
+          # enforce threshold
+          python - <<PY
+import sys, os
+cov = float(os.environ.get('COVERAGE_PERCENT','${COVERAGE_PERCENT}') or 0.0)
+threshold = float('${{ env.COVERAGE_FAIL_UNDER }}')
+if cov < threshold:
+    print(f"❌ Coverage {cov:.2f}% is below threshold {threshold}%")
+    sys.exit(1)
+print(f"✅ Coverage {cov:.2f}% meets threshold {threshold}%")
+PY
+
+      - name: Upload coverage report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: ci-reports/
+
+  # -------------------
+  # 3) LINT (flake8 + pylint)
+  # -------------------
+  lint:
+    name: 🧹 Lint (flake8 + pylint)
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install lint deps
+        run: |
+          pip install flake8 pylint flake8-html
+
+      - name: Run flake8 (HTML report)
+        run: |
+          mkdir -p ci-reports/flake8
+          flake8 . --format=html --htmldir=ci-reports/flake8 || true
+
+      - name: Run pylint (text + score)
+        run: |
+          mkdir -p ci-reports/pylint
+          # Run pylint on project files (adjust target if you have src/)
+          pylint app.py tests || true
+          pylint app.py tests > ci-reports/pylint/pylint-report.txt || true
+          score=$(grep -o "rated at [0-9.]*" ci-reports/pylint/pylint-report.txt | awk '{print $3}' || echo 0)
+          echo "pylint-score=$score" >> $GITHUB_OUTPUT
+
+      - name: Upload lint reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-reports
+          path: ci-reports/flake8/
+
+  # -------------------
+  # 4) SECURITY (bandit)
+  # -------------------
+  security:
+    name: 🔒 Security Scan (Bandit)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Run bandit (HTML)
+        run: |
           pip install bandit
-          bandit -r . || true
-          echo "✅ Security scan completed successfully."
+          mkdir -p ci-reports/bandit
+          bandit -r . -f html -o ci-reports/bandit/bandit-report.html || true
+
+      - name: Upload bandit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-report
+          path: ci-reports/bandit/
+
+  # -------------------
+  # 5) PACKAGE / ARTIFACT (zip)
+  # -------------------
+  package:
+    name: 📦 Build deployment artifact
+    runs-on: ubuntu-latest
+    needs: security
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create artifact bundle
+        run: |
+          mkdir -p build_artifact
+          cp -r . build_artifact/repo || true
+          # remove large/hidden folders if any, adjust as needed
+          zip -r ci-artifact.zip build_artifact || true
+
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-artifact
+          path: ci-artifact.zip
