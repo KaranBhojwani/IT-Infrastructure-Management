@@ -159,6 +159,23 @@ CREATE TABLE IF NOT EXISTS `compliance_scans` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
+--4.  Notifications table for expiry alerts
+CREATE TABLE IF NOT EXISTS notifications (
+  notification_id INT NOT NULL AUTO_INCREMENT,
+  user_id INT NULL,                -- who created it (system user or null)
+  license_id INT NULL,
+  title VARCHAR(255) NOT NULL,
+  message TEXT,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (notification_id),
+  INDEX (license_id),
+  CONSTRAINT fk_notification_license
+    FOREIGN KEY (license_id) REFERENCES licenses(license_id)
+    ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
 /* ============================================
    SAMPLE LICENSES
 ============================================ */
