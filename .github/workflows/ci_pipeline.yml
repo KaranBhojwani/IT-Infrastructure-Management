@@ -69,42 +69,50 @@ jobs:
           pip install -r requirements.txt
           pip install pytest pytest-cov coverage xmltodict || true
 
-      - name: Run pytest with coverage
+      - name: Run pytest and check coverage
         run: |
           mkdir -p ci-reports
 
-          # Run tests + coverage
+          # Run tests with coverage. Allow pytest to return non-zero so we can show logs,
+          # but we will fail the job explicitly if tests fail or coverage below threshold.
           pytest --maxfail=1 --disable-warnings -q \
             --cov=. \
             --cov-report=xml:ci-reports/coverage.xml \
             --cov-report=html:ci-reports/coverage_html
+          PYTEST_EXIT=$?
 
-          # Extract coverage percent (safe heredoc)
-          COVERAGE_PERCENT=$(python3 << 'EOF'
+          # If pytest itself failed, exit now (so failures are visible)
+          if [ "$PYTEST_EXIT" -ne 0 ]; then
+            echo "❌ Pytest returned non-zero ($PYTEST_EXIT). Failing job."
+            exit $PYTEST_EXIT
+          fi
+
+          # Now parse coverage XML and enforce threshold using a small Python script
+          python3 - <<'PY'
+import sys
 import xml.etree.ElementTree as ET
-
 try:
     tree = ET.parse("ci-reports/coverage.xml")
     root = tree.getroot()
-    rate = float(root.attrib.get("line-rate", 0))
-    print(rate * 100)
-except Exception:
-    print(0.0)
-EOF
-)
+    # pytest-cov's XML uses <coverage line-rate="0.xxx"> at the root often
+    rate = root.attrib.get("line-rate")
+    if rate is None:
+        # try to find a coverage node
+        node = root.find(".//coverage")
+        rate = node.attrib.get("line-rate") if node is not None else None
+    cov_percent = float(rate) * 100 if rate is not None else 0.0
+except Exception as e:
+    print("Error reading coverage XML:", e)
+    cov_percent = 0.0
 
-          echo "Detected Coverage: $COVERAGE_PERCENT"
-
-          python3 << EOF
-import sys, os
-cov = float(os.getenv("COVERAGE_PERCENT", "0"))
 threshold = float("${{ env.COVERAGE_FAIL_UNDER }}")
-if cov < threshold:
-    print(f"❌ Coverage {cov:.2f}% is below required {threshold}%")
+print(f"Detected coverage: {cov_percent:.2f}% (threshold: {threshold}%)")
+if cov_percent < threshold:
+    print(f"❌ Coverage {cov_percent:.2f}% is below threshold {threshold}%")
     sys.exit(1)
-print(f"✅ Coverage {cov:.2f}% meets required {threshold}%")
-EOF
-
+print(f"✅ Coverage {cov_percent:.2f}% meets threshold")
+sys.exit(0)
+PY
 
       - name: Upload coverage report artifact
         uses: actions/upload-artifact@v4
