@@ -33,11 +33,16 @@ def run_compliance_scan():
         per_asset = defaultdict(list)
 
         for row in installed:
-            sw = row['software_name'].strip()
+            # Be defensive: software_name may be None or empty in some datasets
+            sw_raw = row.get('software_name') if isinstance(row, dict) else ''
+            sw = (sw_raw or '').strip()
+            # Skip rows without a usable software name
+            if not sw:
+                continue
             global_count[sw.lower()] += 1
             per_asset[row['asset_id']].append({
                 'asset_id': row['asset_id'],
-                'asset_name': row['asset_name'],
+                'asset_name': row.get('asset_name'),
                 'software': sw
             })
 
@@ -101,4 +106,8 @@ def run_compliance_scan():
         return result
 
     finally:
-        conn.close()
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass

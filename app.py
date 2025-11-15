@@ -172,7 +172,7 @@ def update_asset(asset_id):
             cost = request.form.get('cost') or None
             user_id = request.form.get('user_id') or None
 
-            if not name or not asset_type:
+            if not asset_name or not asset_type:
                 flash("Name and asset type are required.", "error")
                 cursor.execute("SELECT * FROM assets WHERE asset_id = %s", (asset_id,))
                 asset = cursor.fetchone()
@@ -183,7 +183,7 @@ def update_asset(asset_id):
                     asset_name=%s, asset_type=%s, owner=%s, status=%s,
                     purchase_date=%s, cost=%s, user_id=%s
                 WHERE asset_id=%s
-            """, (name, asset_type, owner, status, purchase_date, cost, user_id, asset_id))
+            """, (asset_name, asset_type, owner, status, purchase_date, cost, user_id, asset_id))
 
             flash("Asset updated successfully!", "success")
             return redirect(url_for('manage_assets'))
