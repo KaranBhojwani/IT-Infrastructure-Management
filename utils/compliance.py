@@ -1,4 +1,10 @@
-import models.licensing as licensing
+from models.licensing import (
+    fetch_licenses,
+    fetch_installed_software,
+    clear_previous_scan_entries,
+    insert_scan_record,
+    update_license_used_seats
+)
 from db_config import get_db_connection
 from collections import defaultdict
 from datetime import datetime
@@ -18,8 +24,8 @@ def run_compliance_scan():
     conn = get_db_connection()
     try:
         # === Fetch data ===
-        licenses = licensing.fetch_licenses(conn)
-        installed = licensing.fetch_installed_software(conn)
+        licenses = fetch_licenses(conn)
+        installed = fetch_installed_software(conn)
 
         # === Build lookups ===
         license_lookup = {row['software_name'].lower(): row for row in licenses}
@@ -27,28 +33,26 @@ def run_compliance_scan():
         per_asset = defaultdict(list)
 
         for row in installed:
-            # be defensive: installed rows may have missing or None software_name
-            sw_raw = row.get('software_name') if isinstance(row, dict) else None
+            # Be defensive: software_name may be None or empty in some datasets
+            sw_raw = row.get('software_name') if isinstance(row, dict) else ''
             sw = (sw_raw or '').strip()
+            # Skip rows without a usable software name
             if not sw:
-                # skip malformed/empty software entries
                 continue
             global_count[sw.lower()] += 1
-            asset_id_key = row.get('asset_id') if isinstance(row, dict) else None
-            asset_name_val = row.get('asset_name') if isinstance(row, dict) else None
-            per_asset[asset_id_key].append({
-                'asset_id': asset_id_key,
-                'asset_name': asset_name_val,
+            per_asset[row['asset_id']].append({
+                'asset_id': row['asset_id'],
+                'asset_name': row.get('asset_name'),
                 'software': sw
             })
 
         # === Clear old scan data ===
-        licensing.clear_previous_scan_entries(conn)
+        clear_previous_scan_entries(conn)
 
         # === Update used seat counts ===
         for sw_lc, lic_row in license_lookup.items():
             used = global_count.get(sw_lc, 0)
-            licensing.update_license_used_seats(lic_row['software_name'], used, conn)
+            update_license_used_seats(lic_row['software_name'], used, conn)
 
         # === Check compliance ===
         report = []
@@ -68,7 +72,7 @@ def run_compliance_scan():
                 if not lic:
                     # --- No license found ---
                     details = "No license purchased for this software."
-                    licensing.insert_scan_record(asset_id, None, software, False, details, conn)
+                    insert_scan_record(asset_id, None, software, False, details, conn)
                     report.append({
                         'asset_name': asset_name,
                         'software': software,
@@ -76,13 +80,13 @@ def run_compliance_scan():
                         'is_compliant': False
                     })
                 else:
-                    # License exists, check seat usage ---
+                    # --- License exists, check seat usage ---
                     total = lic.get('total_seats', 0) or 0
                     used = global_count.get(sw_lc, 0)
 
                     if used > total:
                         details = f"License seats exceeded. Used {used} / {total}."
-                        licensing.insert_scan_record(asset_id, lic['license_id'], software, False, details, conn)
+                        insert_scan_record(asset_id, lic['license_id'], software, False, details, conn)
                         report.append({
                             'asset_name': asset_name,
                             'software': software,
@@ -92,7 +96,7 @@ def run_compliance_scan():
                     else:
                         # Compliant software — recorded but not shown in violation list
                         details = f"Compliant. Used {used} / {total}."
-                        licensing.insert_scan_record(asset_id, lic['license_id'], software, True, details, conn)
+                        insert_scan_record(asset_id, lic['license_id'], software, True, details, conn)
 
         # === Return scan result summary ===
         result = {
@@ -102,4 +106,8 @@ def run_compliance_scan():
         return result
 
     finally:
-        conn.close()
+        if conn:
+            try:
+                conn.close()
+            except Exception:
+                pass

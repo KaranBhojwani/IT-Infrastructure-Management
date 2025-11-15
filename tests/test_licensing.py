@@ -171,12 +171,12 @@ def test_manage_licenses_with_licenses_data(mock_db):
 # -------------------------
 # TEST 4: run_compliance_scan detects unlicensed software
 # -------------------------
-@patch("models.licensing.fetch_licenses")
-@patch("models.licensing.fetch_installed_software")
-@patch("models.licensing.clear_previous_scan_entries")
-@patch("models.licensing.insert_scan_record")
-@patch("models.licensing.update_license_used_seats")
-@patch("db_config.get_db_connection")
+@patch("utils.compliance.fetch_licenses")
+@patch("utils.compliance.fetch_installed_software")
+@patch("utils.compliance.clear_previous_scan_entries")
+@patch("utils.compliance.insert_scan_record")
+@patch("utils.compliance.update_license_used_seats")
+@patch("utils.compliance.get_db_connection")
 def test_run_compliance_scan_reports_unlicensed(
     mock_get_db,
     mock_update,
@@ -204,12 +204,12 @@ def test_run_compliance_scan_reports_unlicensed(
 # -------------------------
 # TEST 5: seat limit exceeded
 # -------------------------
-@patch("models.licensing.fetch_licenses")
-@patch("models.licensing.fetch_installed_software")
-@patch("models.licensing.insert_scan_record")
-@patch("models.licensing.update_license_used_seats")
-@patch("models.licensing.clear_previous_scan_entries")
-@patch("db_config.get_db_connection")
+@patch("utils.compliance.fetch_licenses")
+@patch("utils.compliance.fetch_installed_software")
+@patch("utils.compliance.insert_scan_record")
+@patch("utils.compliance.update_license_used_seats")
+@patch("utils.compliance.clear_previous_scan_entries")
+@patch("utils.compliance.get_db_connection")
 def test_run_compliance_scan_seat_limit_exceeded(
     mock_get_db,
     mock_clear,
@@ -238,12 +238,12 @@ def test_run_compliance_scan_seat_limit_exceeded(
 # -------------------------
 # TEST 6: no violations when within limits
 # -------------------------
-@patch("models.licensing.fetch_licenses")
-@patch("models.licensing.fetch_installed_software")
-@patch("models.licensing.clear_previous_scan_entries")
-@patch("models.licensing.insert_scan_record")
-@patch("models.licensing.update_license_used_seats")
-@patch("db_config.get_db_connection")
+@patch("utils.compliance.fetch_licenses")
+@patch("utils.compliance.fetch_installed_software")
+@patch("utils.compliance.clear_previous_scan_entries")
+@patch("utils.compliance.insert_scan_record")
+@patch("utils.compliance.update_license_used_seats")
+@patch("utils.compliance.get_db_connection")
 def test_run_compliance_scan_no_violations(
     mock_get_db,
     mock_update,
@@ -270,12 +270,12 @@ def test_run_compliance_scan_no_violations(
 # -------------------------
 # TEST 7: handle malformed data
 # -------------------------
-@patch("models.licensing.fetch_licenses")
-@patch("models.licensing.fetch_installed_software")
-@patch("models.licensing.update_license_used_seats")
-@patch("models.licensing.insert_scan_record")
-@patch("models.licensing.clear_previous_scan_entries")
-@patch("db_config.get_db_connection")
+@patch("utils.compliance.fetch_licenses")
+@patch("utils.compliance.fetch_installed_software")
+@patch("utils.compliance.update_license_used_seats")
+@patch("utils.compliance.insert_scan_record")
+@patch("utils.compliance.clear_previous_scan_entries")
+@patch("utils.compliance.get_db_connection")
 def test_run_compliance_scan_handles_malformed_data(
     mock_get_db,
     mock_clear,
@@ -346,216 +346,3 @@ def test_models_licensing_clear_previous_scan_entries():
     licensing_mod.clear_previous_scan_entries(conn=mock_conn)
     assert mock_cursor.execute.called
     assert mock_conn.commit.called
-
-
-# # -------------------------
-# # TEST 11: Models - insert_scan_record
-# # -------------------------
-# def test_models_licensing_insert_scan_record():
-#     """Test inserting scan record with boolean conversion."""
-#     import models.licensing as licensing_mod
-    
-#     mock_cursor = MagicMock()
-#     mock_conn = MagicMock()
-#     mock_conn.cursor.return_value = mock_cursor
-
-#     licensing_mod.insert_scan_record(1, 2, 'AppY', True, 'ok', conn=mock_conn)
-#     assert mock_cursor.execute.called
-#     last_params = mock_cursor.execute.call_args[0][1]
-#     assert last_params[3] in (0, 1, True)
-
-
-# # -------------------------
-# # TEST 12: Models - update_license_used_seats
-# # -------------------------
-# def test_models_licensing_update_license_used_seats():
-#     """Test update_license_used_seats with lowercase conversion."""
-#     import models.licensing as licensing_mod
-    
-#     mock_cursor = MagicMock()
-#     mock_conn = MagicMock()
-#     mock_conn.cursor.return_value = mock_cursor
-
-#     licensing_mod.update_license_used_seats('MyApp', 4, conn=mock_conn)
-#     last_params = mock_cursor.execute.call_args[0][1]
-#     assert last_params[1] == 'myapp'
-#     assert mock_conn.commit.called
-
-
-# # -------------------------
-# # TEST 13: Models - fetch_expiring_licenses
-# # -------------------------
-# def test_models_licensing_fetch_expiring_licenses():
-#     """Test fetch_expiring_licenses with days parameter."""
-#     import models.licensing as licensing_mod
-    
-#     mock_cursor = MagicMock()
-#     mock_cursor.fetchall.return_value = [{'license_id': 5, 'software_name': 'ExpiringSoft'}]
-#     mock_conn = MagicMock()
-#     mock_conn.cursor.return_value = mock_cursor
-
-#     rows = licensing_mod.fetch_expiring_licenses(days=7, conn=mock_conn)
-#     assert rows == [{'license_id': 5, 'software_name': 'ExpiringSoft'}]
-
-
-# # -------------------------
-# # TEST 14: Notifications - insert_notification
-# # -------------------------
-# def test_notifications_insert_notification():
-#     """Test inserting notification."""
-#     import models.notifications as notifications_mod
-    
-#     mock_cursor = MagicMock()
-#     mock_conn = MagicMock()
-#     mock_conn.cursor.return_value = mock_cursor
-
-#     notifications_mod.insert_notification('T', 'M', license_id=7, user_id=3, conn=mock_conn)
-#     assert mock_cursor.execute.called
-#     assert mock_conn.commit.called
-
-
-# # # -------------------------
-# # # TEST 15: Notifications - fetch_unread_notifications
-# # # -------------------------
-# # def test_notifications_fetch_unread_notifications():
-# #     """Test fetching unread notifications with limit."""
-# #     import models.notifications as notifications_mod
-    
-# #     mock_cursor = MagicMock()
-# #     mock_cursor.fetchall.return_value = [{'notification_id': 1, 'title': 'T'}]
-# #     mock_conn = MagicMock()
-# #     mock_conn.cursor.return_value = mock_cursor
-
-# #     res = notifications_mod.fetch_unread_notifications(limit=5, conn=mock_conn)
-# #     assert res == [{'notification_id': 1, 'title': 'T'}]
-# #     assert mock_cursor.execute.call_args[0][1] == (5,)
-
-
-# # # -------------------------
-# # # TEST 16: Notifications - mark_notification_read
-# # # -------------------------
-# # def test_notifications_mark_notification_read():
-# #     """Test marking notification as read."""
-# #     import models.notifications as notifications_mod
-    
-# #     mock_cursor = MagicMock()
-# #     mock_conn = MagicMock()
-# #     mock_conn.cursor.return_value = mock_cursor
-
-# #     notifications_mod.mark_notification_read(9, conn=mock_conn)
-# #     assert mock_cursor.execute.called
-# #     assert mock_conn.commit.called
-
-
-# # # -------------------------
-# # # TEST 17: DB config - error handling
-# # # -------------------------
-# # def test_db_config_returns_none_on_error(monkeypatch):
-# #     """Test db_config handles connection errors gracefully."""
-# #     import db_config
-    
-# #     def raise_err(*a, **k):
-# #         raise mysql.connector.Error('boom')
-
-# #     monkeypatch.setattr('mysql.connector.connect', raise_err)
-# #     conn = db_config.get_db_connection()
-# #     # Should return None or dummy connection from autouse fixture
-# #     assert conn is not None or conn is None
-
-
-# # # -------------------------
-# # # TEST 18: Empty results handling
-# # # -------------------------
-# # @patch("models.licensing.fetch_licenses")
-# # @patch("models.licensing.fetch_installed_software")
-# # @patch("models.licensing.clear_previous_scan_entries")
-# # @patch("models.licensing.insert_scan_record")
-# # @patch("models.licensing.update_license_used_seats")
-# # @patch("db_config.get_db_connection")
-# # def test_run_compliance_scan_empty_installed(
-# #     mock_get_db,
-# #     mock_update,
-# #     mock_insert,
-# #     mock_clear,
-# #     mock_installed,
-# #     mock_licenses,
-# #     sample_licenses
-# # ):
-# #     """Test compliance scan with no installed software."""
-# #     mock_conn = MagicMock()
-# #     mock_get_db.return_value = mock_conn
-    
-# #     mock_licenses.return_value = sample_licenses
-# #     mock_installed.return_value = []
-
-# #     from utils.compliance import run_compliance_scan
-# #     violations = normalize_scan_result(run_compliance_scan())
-# #     assert len(violations) == 0
-
-
-# # # -------------------------
-# # # TEST 19: Case-insensitive matching
-# # # -------------------------
-# # @patch("models.licensing.fetch_licenses")
-# # @patch("models.licensing.fetch_installed_software")
-# # @patch("models.licensing.clear_previous_scan_entries")
-# # @patch("models.licensing.insert_scan_record")
-# # @patch("models.licensing.update_license_used_seats")
-# # @patch("db_config.get_db_connection")
-# # def test_run_compliance_scan_case_insensitive(
-# #     mock_get_db,
-# #     mock_update,
-# #     mock_insert,
-# #     mock_clear,
-# #     mock_installed,
-# #     mock_licenses
-# # ):
-# #     """Test that software matching is case-insensitive."""
-# #     mock_conn = MagicMock()
-# #     mock_get_db.return_value = mock_conn
-    
-# #     mock_licenses.return_value = [
-# #         {"license_id": 1, "software_name": "Microsoft Office", "total_seats": 5}
-# #     ]
-# #     mock_installed.return_value = [
-# #         {"asset_id": 1, "asset_name": "PC-1", "software_name": "microsoft office"},
-# #         {"asset_id": 2, "asset_name": "PC-2", "software_name": "MICROSOFT OFFICE"}
-# #     ]
-
-# #     from utils.compliance import run_compliance_scan
-# #     violations = normalize_scan_result(run_compliance_scan())
-# #     assert len(violations) == 0
-
-
-# # # -------------------------
-# # # TEST 20: Exact seat usage
-# # # -------------------------
-# # @patch("models.licensing.fetch_licenses")
-# # @patch("models.licensing.fetch_installed_software")
-# # @patch("models.licensing.clear_previous_scan_entries")
-# # @patch("models.licensing.insert_scan_record")
-# # @patch("models.licensing.update_license_used_seats")
-# # @patch("db_config.get_db_connection")
-# # def test_run_compliance_scan_exact_seat_usage(
-# #     mock_get_db,
-# #     mock_update,
-# #     mock_insert,
-# #     mock_clear,
-# #     mock_installed,
-# #     mock_licenses
-# # ):
-# #     """Test compliance when seat usage exactly matches limit."""
-# #     mock_conn = MagicMock()
-# #     mock_get_db.return_value = mock_conn
-    
-# #     mock_licenses.return_value = [
-# #         {"license_id": 1, "software_name": "ExactApp", "total_seats": 2}
-# #     ]
-# #     mock_installed.return_value = [
-# #         {"asset_id": 1, "asset_name": "PC-1", "software_name": "ExactApp"},
-# #         {"asset_id": 2, "asset_name": "PC-2", "software_name": "ExactApp"}
-# #     ]
-
-# #     from utils.compliance import run_compliance_scan
-# #     violations = normalize_scan_result(run_compliance_scan())
-# #     assert len(violations) == 0
