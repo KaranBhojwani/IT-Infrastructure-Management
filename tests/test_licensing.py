@@ -3,6 +3,31 @@ from unittest.mock import MagicMock, patch
 from app import app
 
 
+@pytest.fixture(autouse=True)
+def _fake_db_conn(monkeypatch):
+    """Provide a harmless fake DB connection for tests that don't patch it.
+
+    Many tests call `run_compliance_scan()` which does `get_db_connection()` and
+    expects a connection with `cursor()`, `commit()`, and `close()` methods.
+    Patch `db_config.get_db_connection` to return a lightweight dummy.
+    """
+    class DummyCursor(MagicMock):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            self.fetchall.return_value = []
+
+    class DummyConn:
+        def cursor(self, *a, **k):
+            return DummyCursor()
+        def commit(self):
+            return None
+        def close(self):
+            return None
+
+    monkeypatch.setattr('db_config.get_db_connection', lambda: DummyConn())
+    yield
+
+
 # -------------------------
 # Fixtures
 # -------------------------
