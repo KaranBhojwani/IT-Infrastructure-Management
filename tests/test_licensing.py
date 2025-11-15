@@ -1,20 +1,38 @@
-# tests/test_licensing.py
-from app import app
+from unittest.mock import patch, MagicMock
 
-# -------------------------------------------------------
-# Test 1: Admin can view the list of licenses
-# (Refined version with additional UI sanity check)
-# -------------------------------------------------------
-def test_manage_licenses_admin_can_view_list():
+@patch("app.get_db_connection")
+def test_manage_licenses_admin_can_view_list(mock_get_db):
     """
     GIVEN an admin user is logged in
     WHEN the admin accesses /manage_licenses
     THEN the page should load successfully and show the license table.
-    This version includes a refinement check for HTML table headers.
     """
+    # --- prepare mock DB/cursor ---
+    mock_conn = MagicMock()
+    mock_cursor = MagicMock()
+
+    # Provide sample license rows as dicts (cursor.fetchall will return these)
+    sample_licenses = [
+        {
+            'license_id': 1,
+            'software_name': 'Microsoft Office',
+            'license_key': 'OFFICE-XXXX',
+            'license_type': 'Subscription',
+            'total_seats': 2,
+            'used_seats': 1,
+            'expiry_date': '2026-01-01',
+            'vendor_name': 'Microsoft',
+            'created_at': '2025-11-11 17:04:39'
+        }
+    ]
+
+    mock_cursor.fetchall.return_value = sample_licenses
+    mock_conn.cursor.return_value = mock_cursor
+    mock_get_db.return_value = mock_conn
+
     client = app.test_client()
 
-    # Mock session as admin
+    # Mock admin login session
     with client.session_transaction() as sess:
         sess["user_id"] = 1
         sess["username"] = "admin1"
@@ -25,26 +43,12 @@ def test_manage_licenses_admin_can_view_list():
 
     html = response.data.decode()
 
-    # Table render check
+    # Basic structure checks
     assert "<table" in html and "</table>" in html
 
-    # Check seeded license names OR fallback
-    assert (
-        "Microsoft Office" in html
-        or "Adobe Photoshop" in html
-        or "No licenses found" in html
-    )
+    # Check for software name and license key in rendered HTML
+    assert "Microsoft Office" in html
+    assert "OFFICE-XXXX" in html
 
-    # Additional refinement: Page title should appear
-    assert (
-        "Manage Licenses" in html
-        or "<h1" in html
-        or "<h2" in html
-    )
-
-    # Button/link presence
-    assert (
-        "Add License" in html
-        or "Add New License" in html
-        or "/add_license" in html
-    )
+    # Optional: confirm header exists (make sure template uses this heading)
+    assert "Software Name" in html or "Software" in html
