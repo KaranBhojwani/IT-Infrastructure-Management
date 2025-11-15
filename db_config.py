@@ -6,7 +6,7 @@ def get_db_connection():
         conn = mysql.connector.connect(
             host="localhost",
             user="root",
-            password="nandu777",
+            password="karan",
             database="itim",
             autocommit=True  # ✅ Ensures queries commit immediately
         )

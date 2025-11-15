@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Reports</h2>
+<p>This page contains quick navigation for administrative functions.</p>
+
+<div class="dashboard-actions">
+	<a class="btn" href="{{ url_for('asset.list_assets') }}">View Assets</a>
+	<a class="btn" href="{{ url_for('reports') }}">View Reports</a>
+	<a class="btn" href="{{ url_for('admin_dashboard') }}">Edit Roles</a>
+</div>
+{% endblock %}
