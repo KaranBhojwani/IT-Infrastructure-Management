@@ -1,14 +1,12 @@
-from unittest.mock import patch, MagicMock
-
-import os
-import sys
-
-# Ensure project root is on sys.path so tests can import `app`
+# tests/test_licensing.py
+import sys, os
+# make sure project root is importable so `from app import app` works in CI
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 import pytest
 from unittest.mock import patch, MagicMock
 from app import app
+
 
 @patch("app.get_db_connection")
 def test_manage_licenses_admin_can_view_list(mock_get_db):
@@ -36,6 +34,7 @@ def test_manage_licenses_admin_can_view_list(mock_get_db):
         }
     ]
 
+    # Mock behavior: cursor() -> mock_cursor, fetchall() -> sample_licenses
     mock_cursor.fetchall.return_value = sample_licenses
     mock_conn.cursor.return_value = mock_cursor
     mock_get_db.return_value = mock_conn
@@ -56,9 +55,9 @@ def test_manage_licenses_admin_can_view_list(mock_get_db):
     # Basic structure checks
     assert "<table" in html and "</table>" in html
 
-    # Check for software name and license key in rendered HTML
+    # Check that license data from mock is rendered
     assert "Microsoft Office" in html
     assert "OFFICE-XXXX" in html
 
-    # Optional: confirm header exists (make sure template uses this heading)
+    # Template header check (accept either exact header or simpler text)
     assert "Software Name" in html or "Software" in html
