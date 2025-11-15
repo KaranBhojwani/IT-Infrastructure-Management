@@ -1,5 +1,15 @@
 from unittest.mock import patch, MagicMock
 
+import os
+import sys
+
+# Ensure project root is on sys.path so tests can import `app`
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+import pytest
+from unittest.mock import patch, MagicMock
+from app import app
+
 @patch("app.get_db_connection")
 def test_manage_licenses_admin_can_view_list(mock_get_db):
     """
