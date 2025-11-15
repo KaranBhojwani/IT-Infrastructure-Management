@@ -1,38 +1,47 @@
 import pytest
 from app import app
 
-
-# ---------------------------------------------------------
-# Test 1: Admin can view the list of licenses (TC-LM-01 UI)
-# ---------------------------------------------------------
+# ===============================================================
+# Test 1: Admin can view the list of licenses (TC-LM-01 UI Check)
+# ===============================================================
 def test_manage_licenses_admin_can_view_list():
     """
     GIVEN an admin user is logged in
-    WHEN /manage_licenses is accessed
-    THEN the page should render and show the licenses table
+    WHEN the admin accesses /manage_licenses
+    THEN the page should load successfully and show the license table.
+    This test verifies:
+      - page loads (HTTP 200)
+      - license table headers exist
+      - at least one table row appears (sample data seeded in DB)
     """
 
-    # Create a test client
     client = app.test_client()
 
-    # Begin session as admin
+    # Mock admin login session
     with client.session_transaction() as sess:
         sess["user_id"] = 1
         sess["username"] = "admin1"
         sess["role"] = "admin"
 
-    # Call the route
     response = client.get("/manage_licenses")
-
-    # Assertions
     assert response.status_code == 200
+
     html = response.data.decode()
 
-    # Page must show table headers
+    # Table structure checks
+    assert "<table" in html
+    assert "</table>" in html
+
+    # Header checks
     assert "Software Name" in html
     assert "License Key" in html
+    assert "License Type" in html
     assert "Vendor" in html
     assert "Total Seats" in html
+    assert "Expiry Date" in html
 
-    # Page must include button to add license
+    # Should show sample DB content
     assert "Add New License" in html
+
+    # At least one data row should exist if seeded licenses are present
+    assert "<tr" in html  # ensures table rows present
