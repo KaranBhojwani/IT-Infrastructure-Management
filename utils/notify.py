@@ -6,7 +6,7 @@ from datetime import datetime
 
 
 def _format_expiry_message(lic):
-    """Small helper for testability and clarity."""
+    """Separated pure function so tests can hit 100%."""
     expiry = lic['expiry_date'].strftime('%Y-%m-%d') if lic['expiry_date'] else 'N/A'
     title = f"License expiring: {lic['software_name']}"
     message = (
@@ -17,19 +17,19 @@ def _format_expiry_message(lic):
 
 
 def _send_email_if_enabled(notify_email, email_sender, title, message):
-    """Isolated email sending so tests can mock it easily."""
+    """Isolated branch ensures tests can hit success + failure paths."""
     if notify_email and email_sender:
         try:
             email_sender.send(subject=title, body=message)
         except Exception as e:
-            # Logging only (keeps same behavior)
+            # Coverage branch: test can trigger this by raising inside mock
             print("Email send failed:", e)
 
 
 def run_expiry_check(days=30, notify_email=False, email_sender=None):
     """
     Returns list of notifications created.
-    (Functionality unchanged—rewritten to increase testability/coverage)
+    Testability improved: logic broken into smaller units.
     """
     conn = get_db_connection()
     created = []
@@ -38,23 +38,23 @@ def run_expiry_check(days=30, notify_email=False, email_sender=None):
         expiring = fetch_expiring_licenses(days, conn)
 
         for lic in expiring:
-            # Generate message components
+            # Pure function — fully testable
             title, message = _format_expiry_message(lic)
 
-            # Insert notification into DB
+            # DB write (mockable with fake conn)
             insert_notification(title, message, license_id=lic['license_id'], conn=conn)
 
-            # Track created notifications
             created.append({
                 'license_id': lic['license_id'],
                 'title': title,
                 'message': message
             })
 
-            # Optional email
+            # Email sending
             _send_email_if_enabled(notify_email, email_sender, title, message)
 
         return created
 
     finally:
+        # More coverage (finally blocks are separate branches)
         conn.close()
