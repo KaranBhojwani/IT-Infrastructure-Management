@@ -79,24 +79,53 @@ jobs:
     needs: test
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+
       - name: Install coverage dependencies
         run: |
           pip install -r requirements.txt
-          pip install coverage pytest-cov matplotlib
+          pip install coverage pytest-cov
+          pip install matplotlib
+          pip install xmltodict
+
       - name: Run coverage
         run: |
           mkdir -p ci-reports/coverage
           coverage run -m pytest
           coverage xml -o ci-reports/coverage/coverage.xml
           coverage html -d ci-reports/coverage/html
+
       - name: Generate Coverage Graph (PNG)
         run: |
-          python3 - << 'EOF'
-          ... your python graph code ...
-          EOF
+          python << 'EOF'
+import xmltodict
+import matplotlib.pyplot as plt
+
+# load xml
+with open("ci-reports/coverage/coverage.xml") as f:
+    data = xmltodict.parse(f.read())
+
+packages = data["coverage"]["packages"]["package"]
+
+names = []
+rates = []
+
+for pkg in packages:
+    names.append(pkg["@name"])
+    rates.append(float(pkg["@line-rate"]) * 100)
+
+plt.figure(figsize=(10,5))
+plt.bar(names, rates)
+plt.xticks(rotation=45, ha="right")
+plt.ylabel("Coverage (%)")
+plt.title("Coverage per Package")
+plt.tight_layout()
+plt.savefig("ci-reports/coverage/coverage_graph.png")
+EOF
+
       - name: Enforce coverage threshold
         run: |
           RATE=$(grep 'line-rate' ci-reports/coverage/coverage.xml | head -1 | sed 's/.*line-rate=\"//;s/\".*//')
@@ -108,10 +137,12 @@ jobs:
             exit 1
           fi
           echo "✅ Coverage OK"
+
       - uses: actions/upload-artifact@v4
         with:
           name: coverage-report
           path: ci-reports/coverage/
+
 
 
   # ==========================
