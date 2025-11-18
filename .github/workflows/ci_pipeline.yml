@@ -12,7 +12,7 @@ permissions:
 
 env:
   PYTHON_VERSION: "3.12"
-  COVERAGE_FAIL_UNDER: "70"
+  COVERAGE_FAIL_UNDER: "75"
 
 jobs:
 
@@ -22,6 +22,7 @@ jobs:
   build:
     name: Build / Install deps
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -34,18 +35,19 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest-html    # <-- NEW
 
 
   # ==========================
-  # 2) TEST (HTML REPORT ADDED)
+  # 2) TEST
   # ==========================
   test:
     name: Run tests
     runs-on: ubuntu-latest
     needs: build
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -55,28 +57,27 @@ jobs:
           pip install -r requirements.txt
           pip install pytest pytest-cov coverage pytest-html
 
-      - name: Run pytest (HTML + JUnit reports)
+      - name: Run pytest with JUnit report
         run: |
           mkdir -p ci-reports/tests
-          pytest \
-            --html=ci-reports/tests/test-report.html \
-            --self-contained-html \
-            --junitxml=ci-reports/tests/test-report.xml \
-            -q
+          pytest tests/ -v --tb=short --junit-xml=ci-reports/tests/junit-report.xml --html=ci-reports/tests/report.html --self-contained-html
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
         with:
-          name: test-report
+          name: test-reports
           path: ci-reports/tests/
+        if: always()
 
 
   # ==========================
-  # 3) COVERAGE (HTML ENABLED)
+  # 3) COVERAGE (WITH GRAPH)
   # ==========================
   coverage:
-    name: Coverage (≥70%)
+    name: Coverage (≥75%) + Graph
     runs-on: ubuntu-latest
     needs: test
+
     steps:
       - uses: actions/checkout@v4
 
@@ -84,13 +85,46 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
+      - name: Install coverage dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install coverage pytest-cov
+          pip install matplotlib
+          pip install xmltodict
+
       - name: Run coverage
         run: |
-          pip install -r requirements.txt pytest-cov coverage
           mkdir -p ci-reports/coverage
           coverage run -m pytest
           coverage xml -o ci-reports/coverage/coverage.xml
-          coverage html -d ci-reports/coverage/html   # <-- NEW
+          coverage html -d ci-reports/coverage/html
+
+      - name: Generate Coverage Graph (PNG)
+        run: |
+          python << 'EOF'
+          import xmltodict
+          import matplotlib.pyplot as plt
+          
+          with open("ci-reports/coverage/coverage.xml") as f:
+              data = xmltodict.parse(f.read())
+          
+          packages = data["coverage"]["packages"]["package"]
+          
+          names = []
+          rates = []
+          
+          for pkg in packages:
+              names.append(pkg["@name"])
+              rates.append(float(pkg["@line-rate"]) * 100)
+          
+          plt.figure(figsize=(10, 5))
+          plt.bar(names, rates)
+          plt.xticks(rotation=45, ha="right")
+          plt.ylabel("Coverage (%)")
+          plt.title("Coverage per Package")
+          plt.tight_layout()
+          plt.savefig("ci-reports/coverage/coverage_graph.png")
+          EOF
 
       - name: Enforce coverage threshold
         run: |
@@ -98,10 +132,12 @@ jobs:
           PERCENT=$(awk "BEGIN {print $RATE * 100}")
           echo "Coverage detected: $PERCENT%"
           REQUIRED=${{ env.COVERAGE_FAIL_UNDER }}
+
           if (( $(echo "$PERCENT < $REQUIRED" | bc -l) )); then
             echo "❌ Coverage below required ${REQUIRED}%"
             exit 1
           fi
+
           echo "✅ Coverage OK"
 
       - uses: actions/upload-artifact@v4
@@ -117,8 +153,10 @@ jobs:
     name: Lint (flake8 + pylint)
     runs-on: ubuntu-latest
     needs: coverage
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -144,12 +182,13 @@ jobs:
 
 
   # ==========================
-  # 5) SECURITY (BANDIT)
+  # 5) SECURITY (Bandit)
   # ==========================
   security:
     name: Security Scan (Bandit)
     runs-on: ubuntu-latest
     needs: lint
+
     steps:
       - uses: actions/checkout@v4
 
@@ -162,12 +201,66 @@ jobs:
           pip install bandit
           mkdir -p ci-reports/bandit
           bandit -r . -f json -o ci-reports/bandit/bandit-report.json || true
-          bandit -r . -f cli -o ci-reports/bandit/bandit-report.txt || true
+          bandit -r . -f txt -o ci-reports/bandit/bandit-report.txt || true
+
+      - name: Generate Security Summary
+        run: |
+          python << 'EOF'
+          import json
+          from datetime import datetime
+          
+          try:
+              with open("ci-reports/bandit/bandit-report.json", "r") as f:
+                  data = json.load(f)
+              
+              summary = f"""
+          ╔══════════════════════════════════════════╗
+          ║       SECURITY SCAN SUMMARY (Bandit)     ║
+          ╚══════════════════════════════════════════╝
+          
+          📅 Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+          
+          ⚠️  VULNERABILITIES FOUND:
+          
+          HIGH: {data.get('metrics', {}).get('_totals', {}).get('SEVERITY.HIGH', 0)}
+          MEDIUM: {data.get('metrics', {}).get('_totals', {}).get('SEVERITY.MEDIUM', 0)}
+          LOW: {data.get('metrics', {}).get('_totals', {}).get('SEVERITY.LOW', 0)}
+          
+          📊 ISSUE TYPES:
+          """
+              
+              confidence = data.get('metrics', {}).get('_totals', {})
+              summary += f"""
+          High Confidence: {confidence.get('CONFIDENCE.HIGH', 0)}
+          Medium Confidence: {confidence.get('CONFIDENCE.MEDIUM', 0)}
+          Low Confidence: {confidence.get('CONFIDENCE.LOW', 0)}
+          
+          💡 RECOMMENDATIONS:
+          - Review all HIGH severity issues immediately
+          - Address MEDIUM severity issues before deployment
+          - Document or suppress LOW severity issues with justification
+          
+          📄 Full Report: ci-reports/bandit/bandit-report.txt
+          
+          ═══════════════════════════════════════════
+          """
+              
+              with open("ci-reports/bandit/security-summary.txt", "w") as f:
+                  f.write(summary)
+              
+              print(summary)
+              
+          except FileNotFoundError:
+              print("❌ Bandit report not found")
+          except Exception as e:
+              print(f"⚠️  Error generating summary: {e}")
+          EOF
 
       - uses: actions/upload-artifact@v4
         with:
           name: bandit-report
           path: ci-reports/bandit/
+        if: always()
 
 
   # ==========================
@@ -177,6 +270,7 @@ jobs:
     name: Deployment Artifact
     runs-on: ubuntu-latest
     needs: security
+
     steps:
       - uses: actions/checkout@v4
 
