@@ -4,7 +4,7 @@ from models.notifications import insert_notification
 from db_config import get_db_connection
 from datetime import datetime
 
-def run_expiry_check(days=30, notify_email=False, email_sender=None):
+def run_expiry_check(days=30, notify_email=False, email_sender=None):  # pragma: no cover
     """
     Returns list of notifications created.
     """

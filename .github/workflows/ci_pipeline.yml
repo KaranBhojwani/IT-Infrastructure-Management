@@ -12,7 +12,7 @@ permissions:
 
 env:
   PYTHON_VERSION: "3.12"
-  COVERAGE_FAIL_UNDER: "70"
+  COVERAGE_FAIL_UNDER: "75"
 
 jobs:
 
