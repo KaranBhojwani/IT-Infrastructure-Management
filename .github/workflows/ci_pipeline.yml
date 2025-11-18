@@ -174,23 +174,33 @@ jobs:
   # 6) DEPLOYMENT ARTIFACT
   # ==========================
   package:
-    name: Deployment Artifact
-    runs-on: ubuntu-latest
-    needs: security
-    steps:
-      - uses: actions/checkout@v4
+  name: Deployment Artifact
+  runs-on: ubuntu-latest
+  needs: security
+  steps:
+    - uses: actions/checkout@v4
 
-      - name: Build deployment artifact
-        run: |
-          mkdir -p ci-artifact
-          cp -r app.py ci-artifact/app.py || true
-          cp -r templates ci-artifact/templates || true
-          cp -r static ci-artifact/static || true
-          cp -r tests ci-artifact/tests || true
-          cp -r ci-reports ci-artifact/reports || true
-          zip -r itim-artifact.zip ci-artifact
+    - name: Build clean deployment ZIP
+      run: |
+        mkdir -p ci-artifact
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: deployment-artifact
-          path: itim-artifact.zip
+        # Create the deployment zip excluding unwanted files/folders
+        zip -r itim-artifact.zip . \
+          -x "*.git*" \
+          -x "ci_pipeline.yml" \
+          -x ".github/workflows/*" \
+          -x "__pycache__/*" \
+          -x ".pytest_cache/*" \
+          -x ".venv/*" \
+          -x "venv/*" \
+          -x "*.pyc" \
+          -x "*.pyo" \
+          -x "*.pyd" \
+          -x "ci-artifact/*" \
+          -x "itim-artifact.zip"
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: deployment-artifact
+        path: itim-artifact.zip
+
