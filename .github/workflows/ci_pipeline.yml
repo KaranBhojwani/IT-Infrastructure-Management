@@ -55,12 +55,12 @@ jobs:
       - name: Install test deps
         run: |
           pip install -r requirements.txt
-          pip install pytest pytest-cov coverage
+          pip install pytest pytest-cov coverage pytest-html
 
       - name: Run pytest with JUnit report
         run: |
           mkdir -p ci-reports/tests
-          pytest -v --tb=short --junit-xml=ci-reports/tests/junit-report.xml --html=ci-reports/tests/report.html --self-contained-html
+          pytest tests/ -v --tb=short --junit-xml=ci-reports/tests/junit-report.xml --html=ci-reports/tests/report.html --self-contained-html
 
       - name: Upload test reports
         uses: actions/upload-artifact@v4
@@ -201,12 +201,66 @@ jobs:
           pip install bandit
           mkdir -p ci-reports/bandit
           bandit -r . -f json -o ci-reports/bandit/bandit-report.json || true
-          bandit -r . -f cli -o ci-reports/bandit/bandit-report.txt || true
+          bandit -r . -f txt -o ci-reports/bandit/bandit-report.txt || true
+
+      - name: Generate Security Summary
+        run: |
+          python << 'EOF'
+          import json
+          from datetime import datetime
+          
+          try:
+              with open("ci-reports/bandit/bandit-report.json", "r") as f:
+                  data = json.load(f)
+              
+              summary = f"""
+          ╔══════════════════════════════════════════╗
+          ║       SECURITY SCAN SUMMARY (Bandit)     ║
+          ╚══════════════════════════════════════════╝
+          
+          📅 Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+          
+          ⚠️  VULNERABILITIES FOUND:
+          
+          HIGH: {data.get('metrics', {}).get('_totals', {}).get('SEVERITY.HIGH', 0)}
+          MEDIUM: {data.get('metrics', {}).get('_totals', {}).get('SEVERITY.MEDIUM', 0)}
+          LOW: {data.get('metrics', {}).get('_totals', {}).get('SEVERITY.LOW', 0)}
+          
+          📊 ISSUE TYPES:
+          """
+              
+              confidence = data.get('metrics', {}).get('_totals', {})
+              summary += f"""
+          High Confidence: {confidence.get('CONFIDENCE.HIGH', 0)}
+          Medium Confidence: {confidence.get('CONFIDENCE.MEDIUM', 0)}
+          Low Confidence: {confidence.get('CONFIDENCE.LOW', 0)}
+          
+          💡 RECOMMENDATIONS:
+          - Review all HIGH severity issues immediately
+          - Address MEDIUM severity issues before deployment
+          - Document or suppress LOW severity issues with justification
+          
+          📄 Full Report: ci-reports/bandit/bandit-report.txt
+          
+          ═══════════════════════════════════════════
+          """
+              
+              with open("ci-reports/bandit/security-summary.txt", "w") as f:
+                  f.write(summary)
+              
+              print(summary)
+              
+          except FileNotFoundError:
+              print("❌ Bandit report not found")
+          except Exception as e:
+              print(f"⚠️  Error generating summary: {e}")
+          EOF
 
       - uses: actions/upload-artifact@v4
         with:
           name: bandit-report
           path: ci-reports/bandit/
+        if: always()
 
 
   # ==========================
