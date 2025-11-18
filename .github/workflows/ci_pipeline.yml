@@ -57,8 +57,17 @@ jobs:
           pip install -r requirements.txt
           pip install pytest pytest-cov coverage
 
-      - name: Run pytest
-        run: pytest -q
+      - name: Run pytest with JUnit report
+        run: |
+          mkdir -p ci-reports/tests
+          pytest -v --tb=short --junit-xml=ci-reports/tests/junit-report.xml --html=ci-reports/tests/report.html --self-contained-html
+
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: ci-reports/tests/
+        if: always()
 
 
   # ==========================
