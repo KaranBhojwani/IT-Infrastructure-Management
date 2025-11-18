@@ -74,7 +74,7 @@ jobs:
   # 3) COVERAGE (HTML ENABLED)
   # ==========================
   coverage:
-    name: Coverage (≥70%)
+    name: Coverage (≥75%)
     runs-on: ubuntu-latest
     needs: test
     steps:
@@ -161,13 +161,21 @@ jobs:
         run: |
           pip install bandit
           mkdir -p ci-reports/bandit
+
+          # JSON report (for machine analysis)
           bandit -r . -f json -o ci-reports/bandit/bandit-report.json || true
+          
+          # CLI full text report
           bandit -r . -f cli -o ci-reports/bandit/bandit-report.txt || true
+
+          # CLEAN HUMAN-READABLE SUMMARY
+          bandit -r . -f screen > ci-reports/bandit/bandit-summary.txt || true
 
       - uses: actions/upload-artifact@v4
         with:
           name: bandit-report
           path: ci-reports/bandit/
+
 
 
    # ==========================
