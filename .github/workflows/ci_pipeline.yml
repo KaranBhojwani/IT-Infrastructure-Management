@@ -277,12 +277,16 @@ jobs:
       - name: Build deployment artifact
         run: |
           mkdir -p ci-artifact
-          cp -r app.py ci-artifact/app.py || true
-          cp -r templates ci-artifact/templates || true
-          cp -r static ci-artifact/static || true
-          cp -r tests ci-artifact/tests || true
+          
+          # Copy all files and folders except venv, __pycache__, .git, .github, and node_modules
+          find . -maxdepth 1 -type f -not -name '.*' | xargs -I {} cp {} ci-artifact/ 2>/dev/null || true
+          find . -maxdepth 1 -type d -not -name '.' -not -name '..' -not -name '.git' -not -name '.github' -not -name 'venv' -not -name '__pycache__' -not -name 'node_modules' -not -name 'ci-artifact' | xargs -I {} cp -r {} ci-artifact/ 2>/dev/null || true
+          
+          # Copy CI reports
           cp -r ci-reports ci-artifact/reports || true
-          zip -r itim-artifact.zip ci-artifact
+          
+          # Create archive excluding unnecessary files
+          zip -r itim-artifact.zip ci-artifact -x "*/venv/*" "*/__pycache__/*" "*/.git/*" "*/.github/*" "*/node_modules/*" "*.pyc" "*.pyo"
 
       - uses: actions/upload-artifact@v4
         with:
