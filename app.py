@@ -1,3 +1,4 @@
+import os
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from datetime import datetime
 from db_config import get_db_connection  # ✅ Using external DB config
@@ -9,7 +10,7 @@ from models.notifications import fetch_unread_notifications, mark_notification_r
 
 
 app = Flask(__name__)
-app.secret_key = "supersecretkey"
+app.secret_key = os.getenv("SECRET_KEY", "dev-only-change-me")
 
 
 # =======================================================
