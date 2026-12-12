@@ -221,3 +221,9 @@ This project is developed solely for educational purposes under PES University's
 * Semester: 5th Sem
 
 ---
+
+## Credits
+
+Team project by **Team MONKS** (UE23CS341A, PES University, 5th semester, 2025): @kShaman771 (Scrum Master), @Nandini-Inuguru, @KaranBhojwani, @Mani200601. Originally developed in the private course repository pestechnology/PESU_RR_CSE_E_P03_IT_infrastructure_management_software_MONKS (dev branch).
+
+Before publishing, a hard-coded database password was removed from the history. To run, set the DB_PASSWORD and SECRET_KEY environment variables.
